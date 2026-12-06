@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POS – HotspotManager</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+header{background:linear-gradient(135deg,#1e40af,#7c3aed);padding:1rem 1.5rem;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:1.3rem;font-weight:700}
+header nav a{color:#bfdbfe;text-decoration:none;margin-left:1.2rem;font-size:.9rem;padding:.3rem .7rem;border-radius:6px;transition:.2s}
+header nav a:hover{background:rgba(255,255,255,.15)}
+header nav a.active{background:rgba(255,255,255,.2);color:#fff}
+.container{max-width:900px;margin:0 auto;padding:1.5rem;display:grid;grid-template-columns:1fr 380px;gap:1.5rem}
+@media(max-width:700px){.container{grid-template-columns:1fr}}
+.section{background:#1e293b;border-radius:12px;padding:1.3rem;border:1px solid #334155}
+h2{font-size:1rem;font-weight:600;color:#cbd5e1;margin-bottom:1rem}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.8rem}
+.plan-card{background:#0f172a;border:2px solid #334155;border-radius:10px;padding:1rem;cursor:pointer;transition:.2s;text-align:center}
+.plan-card:hover{border-color:#3b82f6;background:#1e293b}
+.plan-card.selected{border-color:#22c55e;background:#052e16}
+.plan-card .plan-name{font-weight:700;margin-bottom:.3rem;font-size:.95rem}
+.plan-card .plan-dur{color:#94a3b8;font-size:.8rem;margin-bottom:.4rem}
+.plan-card .plan-bw{color:#64748b;font-size:.75rem;margin-bottom:.6rem}
+.plan-card .plan-price{color:#4ade80;font-weight:700;font-size:1.1rem}
+.qty-row{display:flex;align-items:center;gap:.7rem;margin-top:.8rem}
+.qty-row label{font-size:.85rem;color:#94a3b8}
+.qty-row input{width:70px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:.4rem .6rem;color:#e2e8f0;text-align:center;font-size:1rem}
+.note-row{margin-top:.8rem}
+.note-row label{font-size:.8rem;color:#94a3b8;display:block;margin-bottom:.3rem}
+.note-row input{width:100%;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:.5rem .7rem;color:#e2e8f0;font-size:.85rem}
+.btn{padding:.6rem 1.2rem;border:none;border-radius:8px;cursor:pointer;font-size:.9rem;font-weight:600;transition:.2s;width:100%;margin-top:.8rem}
+.btn-green{background:#059669;color:#fff}.btn-green:hover{background:#047857}
+.btn-green:disabled{background:#1e3a2e;color:#4b5563;cursor:not-allowed}
+.receipt-wrap{position:sticky;top:1rem}
+.receipt{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:1.2rem;font-size:.88rem}
+.receipt-header{text-align:center;border-bottom:1px dashed #334155;padding-bottom:.8rem;margin-bottom:.8rem}
+.receipt-header .biz{font-size:1.1rem;font-weight:700;color:#38bdf8}
+.receipt-header .sub{font-size:.8rem;color:#64748b;margin-top:.2rem}
+.voucher-code-box{background:#1e293b;border:2px dashed #334155;border-radius:10px;padding:1rem;text-align:center;margin:.8rem 0}
+.voucher-code-box .code{font-family:monospace;font-size:1.6rem;font-weight:700;letter-spacing:.15em;color:#facc15;word-break:break-all}
+.voucher-code-box .plan-label{font-size:.85rem;color:#94a3b8;margin-top:.4rem}
+.row-info{display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid #1e293b;font-size:.85rem}
+.row-info:last-child{border:none}
+.row-info .lbl{color:#94a3b8}
+.row-info .val{font-weight:600}
+.total-row{display:flex;justify-content:space-between;padding:.5rem 0;font-size:1rem;font-weight:700;color:#4ade80;border-top:2px solid #334155;margin-top:.5rem}
+.btn-print{background:#1e3a8a;color:#bfdbfe;padding:.5rem 1rem;border:none;border-radius:8px;cursor:pointer;font-size:.82rem;margin-top:.6rem;width:100%}
+.btn-print:hover{background:#1d4ed8}
+.multi-receipt{display:flex;flex-direction:column;gap:.6rem}
+.multi-code{background:#1e293b;border:1px dashed #334155;border-radius:8px;padding:.7rem;display:flex;align-items:center;justify-content:space-between}
+.multi-code .code{font-family:monospace;font-size:1rem;color:#facc15;letter-spacing:.08em}
+.multi-code .num{color:#94a3b8;font-size:.8rem}
+.empty-receipt{text-align:center;color:#475569;padding:2rem 0;font-size:.9rem}
+#toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#059669;color:#fff;padding:.7rem 1.2rem;border-radius:10px;font-size:.9rem;display:none;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+#toast.error{background:#dc2626}
+@media print{
+  header,nav,.btn,.btn-print,.note-row,.qty-row{display:none!important}
+  body{background:#fff;color:#000}
+  .section{border:none;padding:0}
+  .receipt{border:none}
+  .receipt-wrap{position:static}
+  .container{display:block}
+  .plan-grid{display:none}
+  .voucher-code-box{border:2px solid #000}
+  .voucher-code-box .code{color:#000}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ HotspotManager <span style="font-weight:300;font-size:.9rem;margin-left:.5rem">Point of Sale</span></h1>
+  <nav>
+    <a href="/pos" class="active">POS / Sales</a>
+    <a href="/">Customer Portal</a>
+    <a href="/admin">Admin</a>
+  </nav>
+</header>
+
+<div class="container">
+  <!-- Left: Plan selector -->
+  <div>
+    <div class="section">
+      <h2>Select Plan</h2>
+      <div class="plan-grid" id="planGrid"><div style="color:#64748b;font-size:.85rem">Loading plans…</div></div>
+      <div class="qty-row">
+        <label>Quantity:</label>
+        <input type="number" id="qty" value="1" min="1" max="20">
+      </div>
+      <div class="note-row">
+        <label>Note (optional)</label>
+        <input type="text" id="note" placeholder="Customer name, reference…">
+      </div>
+      <button class="btn btn-green" id="sellBtn" disabled onclick="sellVouchers()">Generate & Sell Voucher(s)</button>
+    </div>
+
+    <!-- Recent sales today -->
+    <div class="section" style="margin-top:1rem">
+      <h2>Today's Sales</h2>
+      <div id="todaySales" style="color:#64748b;font-size:.85rem">Loading…</div>
+    </div>
+  </div>
+
+  <!-- Right: Receipt -->
+  <div class="receipt-wrap">
+    <div class="section receipt" id="receiptSection">
+      <div class="receipt-header">
+        <div class="biz">📶 WiFi Voucher</div>
+        <div class="sub" id="receiptDate"></div>
+      </div>
+      <div id="receiptContent">
+        <div class="empty-receipt">Select a plan and click<br><strong>Generate &amp; Sell</strong> to issue a voucher</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const currency='₦';
+function fmt(n){ return currency+Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDuration(m){ if(m<60) return m+' min'; if(m<1440) return (m/60)+' hr'; return (m/1440)+' day(s)'; }
+function fmtDate(d){ return new Date(d).toLocaleString(); }
+function toast(msg,err=false){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className=err?'error':'';
+  el.style.display='block'; setTimeout(()=>el.style.display='none',3000);
+}
+document.getElementById('receiptDate').textContent=new Date().toLocaleString();
+
+let selectedPlan=null;
+
+async function loadPlans(){
+  const r=await fetch('/api/plans'); const plans=await r.json();
+  const grid=document.getElementById('planGrid');
+  if(!plans.length){grid.innerHTML='<div style="color:#64748b">No active plans. Add plans in Admin.</div>';return;}
+  grid.innerHTML=plans.map(p=>`
+    <div class="plan-card" data-id="${p.id}" onclick="selectPlan(${p.id})">
+      <div class="plan-name">${p.name}</div>
+      <div class="plan-dur">${fmtDuration(p.duration_minutes)}</div>
+      <div class="plan-bw">${p.bandwidth_mbps?p.bandwidth_mbps+' Mbps':'Shared'}</div>
+      <div class="plan-price">${fmt(p.price)}</div>
+    </div>`).join('');
+  window._plans=plans;
+}
+
+function selectPlan(id){
+  document.querySelectorAll('.plan-card').forEach(c=>c.classList.remove('selected'));
+  const card=document.querySelector(`.plan-card[data-id="${id}"]`);
+  if(card) card.classList.add('selected');
+  selectedPlan=window._plans.find(p=>p.id===id);
+  document.getElementById('sellBtn').disabled=false;
+}
+
+async function sellVouchers(){
+  if(!selectedPlan){toast('Select a plan',true);return;}
+  const qty=parseInt(document.getElementById('qty').value)||1;
+  const note=document.getElementById('note').value.trim();
+  const btn=document.getElementById('sellBtn');
+  btn.disabled=true; btn.textContent='Processing…';
+  try {
+    const r=await fetch('/api/vouchers/generate',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({plan_id:selectedPlan.id,quantity:qty,seller_note:note})});
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.error);
+
+    // Mark as sold
+    for(const v of data.vouchers){
+      await fetch('/api/vouchers/sell',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({code:v.code})});
+    }
+
+    renderReceipt(data.vouchers, selectedPlan, qty, note);
+    toast(`${qty} voucher(s) generated!`);
+    loadTodaySales();
+  } catch(e){ toast(e.message,true); }
+  finally{ btn.disabled=false; btn.textContent='Generate & Sell Voucher(s)'; }
+}
+
+function renderReceipt(vouchers, plan, qty, note){
+  const now=new Date();
+  document.getElementById('receiptDate').textContent=now.toLocaleString();
+  const total=plan.price*qty;
+
+  let codesHtml='';
+  if(qty===1){
+    codesHtml=`
+      <div class="voucher-code-box">
+        <div style="font-size:.75rem;color:#94a3b8;margin-bottom:.4rem">YOUR WIFI CODE</div>
+        <div class="code">${vouchers[0].code}</div>
+        <div class="plan-label">${plan.name} &bull; ${fmtDuration(plan.duration_minutes)}</div>
+      </div>`;
+  } else {
+    codesHtml=`<div class="multi-receipt">`+vouchers.map((v,i)=>`
+      <div class="multi-code">
+        <span class="num">#${i+1}</span>
+        <span class="code">${v.code}</span>
+      </div>`).join('')+`</div>`;
+  }
+
+  document.getElementById('receiptContent').innerHTML=`
+    ${codesHtml}
+    <div style="margin-top:.8rem">
+      <div class="row-info"><span class="lbl">Plan</span><span class="val">${plan.name}</span></div>
+      <div class="row-info"><span class="lbl">Duration</span><span class="val">${fmtDuration(plan.duration_minutes)}</span></div>
+      ${plan.bandwidth_mbps?`<div class="row-info"><span class="lbl">Bandwidth</span><span class="val">${plan.bandwidth_mbps} Mbps</span></div>`:''}
+      <div class="row-info"><span class="lbl">Quantity</span><span class="val">${qty}</span></div>
+      <div class="row-info"><span class="lbl">Unit Price</span><span class="val">${fmt(plan.price)}</span></div>
+      ${note?`<div class="row-info"><span class="lbl">Note</span><span class="val">${note}</span></div>`:''}
+    </div>
+    <div class="total-row"><span>TOTAL</span><span>${fmt(total)}</span></div>
+    <div style="text-align:center;font-size:.75rem;color:#64748b;margin-top:.8rem">
+      Visit your hotspot portal to connect<br>
+      Thank you for your business!
+    </div>
+    <button class="btn-print" onclick="window.print()">🖨️ Print Receipt</button>`;
+}
+
+async function loadTodaySales(){
+  try {
+    const r=await fetch('/api/reports/summary'); const d=await r.json();
+    const today=d.today;
+    document.getElementById('todaySales').innerHTML=`
+      <div style="display:flex;gap:1.5rem">
+        <div><div style="font-size:1.5rem;font-weight:700;color:#4ade80">${fmt(today?.revenue||0)}</div><div style="font-size:.75rem;color:#64748b">Revenue</div></div>
+        <div><div style="font-size:1.5rem;font-weight:700;color:#38bdf8">${today?.count||0}</div><div style="font-size:.75rem;color:#64748b">Vouchers Sold</div></div>
+      </div>`;
+  } catch(e){}
+}
+
+loadPlans(); loadTodaySales();
+</script>
+</body>
+</html>
