@@ -1,0 +1,16 @@
+[
+  {
+    "id": "admin-1",
+    "username": "admin",
+    "password": "$2b$10$j2vg1b1pcQsSbZEOzqWCz.vzFYJPgJn/lSvXCZd2Bv9g6rWKOG7qS",
+    "role": "admin",
+    "createdAt": "2026-12-06T00:20:17.621Z"
+  },
+  {
+    "id": "cashier-1",
+    "username": "cashier",
+    "password": "$2b$10$m6z6xOXLrmZY.MUCIsMRWOU6S6ouQdU178VSKFowAUzeT7kmb3S76",
+    "role": "cashier",
+    "createdAt": "2026-12-06T00:20:17.695Z"
+  }
+]

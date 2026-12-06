@@ -1,0 +1,47 @@
+[
+  {
+    "id": "plan-1",
+    "name": "1 Hour",
+    "duration": 60,
+    "unit": "minutes",
+    "price": 10,
+    "dataLimitMB": 500,
+    "color": "#3b82f6"
+  },
+  {
+    "id": "plan-2",
+    "name": "3 Hours",
+    "duration": 180,
+    "unit": "minutes",
+    "price": 25,
+    "dataLimitMB": 1500,
+    "color": "#10b981"
+  },
+  {
+    "id": "plan-3",
+    "name": "1 Day",
+    "duration": 1440,
+    "unit": "minutes",
+    "price": 50,
+    "dataLimitMB": 5000,
+    "color": "#f59e0b"
+  },
+  {
+    "id": "plan-4",
+    "name": "1 Week",
+    "duration": 10080,
+    "unit": "minutes",
+    "price": 200,
+    "dataLimitMB": 20000,
+    "color": "#8b5cf6"
+  },
+  {
+    "id": "plan-5",
+    "name": "Unlimited",
+    "duration": 1440,
+    "unit": "minutes",
+    "price": 100,
+    "dataLimitMB": null,
+    "color": "#ef4444"
+  }
+]
