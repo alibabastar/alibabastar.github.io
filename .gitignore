@@ -1,0 +1,4 @@
+node_modules/
+hotspot.db
+*.db
+.env

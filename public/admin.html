@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard – HotspotManager</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+header{background:linear-gradient(135deg,#1e40af,#7c3aed);padding:1rem 1.5rem;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:1.3rem;font-weight:700;letter-spacing:.5px}
+header nav a{color:#bfdbfe;text-decoration:none;margin-left:1.2rem;font-size:.9rem;padding:.3rem .7rem;border-radius:6px;transition:.2s}
+header nav a:hover{background:rgba(255,255,255,.15)}
+header nav a.active{background:rgba(255,255,255,.2);color:#fff}
+.container{max-width:1200px;margin:0 auto;padding:1.5rem}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.5rem}
+.stat-card{background:#1e293b;border-radius:12px;padding:1.2rem;border:1px solid #334155}
+.stat-card .label{font-size:.8rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px}
+.stat-card .value{font-size:2rem;font-weight:700;margin-top:.3rem;color:#38bdf8}
+.stat-card .sub{font-size:.8rem;color:#64748b;margin-top:.2rem}
+.section{background:#1e293b;border-radius:12px;padding:1.3rem;margin-bottom:1.5rem;border:1px solid #334155}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.section-header h2{font-size:1rem;font-weight:600;color:#cbd5e1}
+.btn{padding:.5rem 1rem;border:none;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:600;transition:.2s}
+.btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+.btn-success{background:#059669;color:#fff}.btn-success:hover{background:#047857}
+.btn-danger{background:#dc2626;color:#fff}.btn-danger:hover{background:#b91c1c}
+.btn-sm{padding:.3rem .7rem;font-size:.8rem}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{text-align:left;padding:.7rem;color:#94a3b8;font-weight:600;border-bottom:1px solid #334155;font-size:.8rem;text-transform:uppercase}
+td{padding:.7rem;border-bottom:1px solid #1e293b;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#263148}
+.badge{display:inline-block;padding:.2rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600}
+.badge-unused{background:#1e3a5f;color:#60a5fa}
+.badge-sold{background:#1c3a2e;color:#34d399}
+.badge-active{background:#14532d;color:#4ade80}
+.badge-expired{background:#3b1f1f;color:#f87171}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#1e293b;border-radius:14px;padding:1.5rem;min-width:360px;max-width:500px;border:1px solid #334155}
+.modal h3{margin-bottom:1rem;color:#e2e8f0}
+.form-group{margin-bottom:.8rem}
+.form-group label{display:block;font-size:.8rem;color:#94a3b8;margin-bottom:.3rem}
+.form-group input,.form-group select,.form-group textarea{width:100%;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:.5rem .7rem;color:#e2e8f0;font-size:.9rem;outline:none}
+.form-group input:focus,.form-group select:focus{border-color:#3b82f6}
+.modal-actions{display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem}
+.chart-bar-wrap{display:flex;flex-direction:column;gap:.4rem}
+.chart-row{display:flex;align-items:center;gap:.7rem;font-size:.8rem}
+.chart-label{width:80px;text-align:right;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart-bar-track{flex:1;background:#0f172a;border-radius:4px;height:18px;overflow:hidden}
+.chart-bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,#2563eb,#7c3aed);transition:width .6s}
+.chart-val{width:70px;color:#cbd5e1;font-weight:600}
+.empty{text-align:center;color:#475569;padding:2rem;font-size:.9rem}
+.tabs{display:flex;gap:.4rem;margin-bottom:1rem}
+.tab{padding:.4rem .9rem;border-radius:8px;cursor:pointer;font-size:.85rem;color:#94a3b8;border:1px solid transparent}
+.tab.active{background:#2563eb;color:#fff;border-color:#2563eb}
+.search-row{display:flex;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap}
+.search-row input,.search-row select{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:.5rem .8rem;color:#e2e8f0;font-size:.85rem;outline:none}
+.search-row input:focus,.search-row select:focus{border-color:#3b82f6}
+#toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#059669;color:#fff;padding:.7rem 1.2rem;border-radius:10px;font-size:.9rem;display:none;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+#toast.error{background:#dc2626}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ HotspotManager <span style="font-weight:300;font-size:.9rem;margin-left:.5rem">Admin</span></h1>
+  <nav>
+    <a href="/pos">POS / Sales</a>
+    <a href="/">Customer Portal</a>
+    <a href="/admin" class="active">Admin</a>
+  </nav>
+</header>
+
+<div class="container">
+  <!-- Stats -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card"><div class="label">Today's Revenue</div><div class="value" id="statTodayRev">-</div><div class="sub" id="statTodaySales">- sales today</div></div>
+    <div class="stat-card"><div class="label">Total Revenue</div><div class="value" id="statTotalRev">-</div><div class="sub" id="statTotalSales">- total sales</div></div>
+    <div class="stat-card"><div class="label">Active Vouchers</div><div class="value" id="statActive" style="color:#4ade80">-</div><div class="sub" id="statUnused">- unused</div></div>
+    <div class="stat-card"><div class="label">Total Vouchers</div><div class="value" id="statTotal" style="color:#a78bfa">-</div><div class="sub" id="statExpired">- expired</div></div>
+  </div>
+
+  <!-- Sales Chart -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Sales (Last 7 Days)</h2>
+      <select id="chartDays" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:.3rem .6rem;color:#e2e8f0;font-size:.8rem" onchange="loadChart()">
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
+        <option value="30">30 days</option>
+      </select>
+    </div>
+    <div class="chart-bar-wrap" id="salesChart"><div class="empty">Loading…</div></div>
+  </div>
+
+  <!-- Plans -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Plans</h2>
+      <button class="btn btn-primary btn-sm" onclick="openPlanModal()">+ Add Plan</button>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Duration</th><th>Bandwidth</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="plansBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- Vouchers -->
+  <div class="section">
+    <div class="section-header"><h2>Vouchers</h2></div>
+    <div class="search-row">
+      <select id="filterStatus" onchange="loadVouchers()">
+        <option value="">All Status</option>
+        <option value="unused">Unused</option>
+        <option value="sold">Sold (not activated)</option>
+        <option value="active">Active</option>
+        <option value="expired">Expired</option>
+      </select>
+      <select id="filterPlan" onchange="loadVouchers()"></select>
+    </div>
+    <table>
+      <thead><tr><th>Code</th><th>Plan</th><th>Status</th><th>Sold At</th><th>Activated</th><th>Expires</th></tr></thead>
+      <tbody id="vouchersBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- Sales by plan -->
+  <div class="section">
+    <div class="section-header"><h2>Revenue by Plan</h2></div>
+    <div class="chart-bar-wrap" id="planChart"><div class="empty">Loading…</div></div>
+  </div>
+</div>
+
+<!-- Plan Modal -->
+<div class="modal-bg" id="planModal">
+  <div class="modal">
+    <h3 id="planModalTitle">Add Plan</h3>
+    <input type="hidden" id="planId">
+    <div class="form-group"><label>Plan Name</label><input id="planName" placeholder="e.g. 1 Hour"></div>
+    <div class="form-group"><label>Duration (minutes)</label><input id="planDuration" type="number" min="1" placeholder="60"></div>
+    <div class="form-group"><label>Bandwidth (Mbps, optional)</label><input id="planBw" type="number" min="1" placeholder="5"></div>
+    <div class="form-group"><label>Price (₦)</label><input id="planPrice" type="number" min="0" step="0.01" placeholder="20"></div>
+    <div class="form-group"><label>Description</label><input id="planDesc" placeholder="Short description"></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" onclick="closePlanModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="savePlan()">Save Plan</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const currency = '₦';
+
+function fmt(n){ return currency + Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDate(d){ if(!d) return '-'; const dt=new Date(d); return dt.toLocaleDateString()+' '+dt.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+function fmtDuration(m){ if(m<60) return m+'m'; if(m<1440) return (m/60)+'h'; return (m/1440)+'d'; }
+
+function toast(msg, err=false){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className=err?'error':'';
+  el.style.display='block';
+  setTimeout(()=>el.style.display='none', 3000);
+}
+
+async function api(path, method='GET', body=null){
+  const opts={method, headers:{'Content-Type':'application/json'}};
+  if(body) opts.body=JSON.stringify(body);
+  const r=await fetch(path, opts);
+  const data=await r.json();
+  if(!r.ok) throw new Error(data.error||'Request failed');
+  return data;
+}
+
+async function loadStats(){
+  try {
+    const d=await api('/api/reports/summary');
+    document.getElementById('statTodayRev').textContent=fmt(d.today?.revenue);
+    document.getElementById('statTodaySales').textContent=(d.today?.count||0)+' sales today';
+    document.getElementById('statTotalRev').textContent=fmt(d.total?.total_revenue);
+    document.getElementById('statTotalSales').textContent=(d.total?.total_sales||0)+' total sales';
+    document.getElementById('statActive').textContent=d.voucherStats?.active_now||0;
+    document.getElementById('statUnused').textContent=(d.voucherStats?.unused||0)+' unused';
+    document.getElementById('statTotal').textContent=d.voucherStats?.total||0;
+    document.getElementById('statExpired').textContent=(d.voucherStats?.expired||0)+' expired';
+
+    // Plan revenue chart
+    const pc=document.getElementById('planChart');
+    if(!d.byPlan||d.byPlan.length===0){pc.innerHTML='<div class="empty">No sales yet</div>';return;}
+    const max=Math.max(...d.byPlan.map(p=>p.revenue));
+    pc.innerHTML=d.byPlan.map(p=>`
+      <div class="chart-row">
+        <div class="chart-label" title="${p.name}">${p.name}</div>
+        <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${max?((p.revenue/max)*100):0}%"></div></div>
+        <div class="chart-val">${fmt(p.revenue)}</div>
+      </div>`).join('');
+  } catch(e){ console.error(e); }
+}
+
+async function loadChart(){
+  const days=document.getElementById('chartDays').value;
+  try {
+    const rows=await api('/api/reports/sales?days='+days);
+    const chart=document.getElementById('salesChart');
+    if(!rows.length){chart.innerHTML='<div class="empty">No data for this period</div>';return;}
+    const max=Math.max(...rows.map(r=>r.revenue));
+    chart.innerHTML=rows.map(r=>`
+      <div class="chart-row">
+        <div class="chart-label">${r.date}</div>
+        <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${max?((r.revenue/max)*100):0}%"></div></div>
+        <div class="chart-val">${fmt(r.revenue)} <span style="color:#64748b;font-weight:400">(${r.count})</span></div>
+      </div>`).join('');
+  } catch(e){ document.getElementById('salesChart').innerHTML='<div class="empty">Error loading</div>'; }
+}
+
+let plansData=[];
+async function loadPlans(){
+  try {
+    plansData=await api('/api/plans/all');
+    const tb=document.getElementById('plansBody');
+    if(!plansData.length){tb.innerHTML='<tr><td colspan="6" class="empty">No plans yet</td></tr>';return;}
+    tb.innerHTML=plansData.map(p=>`
+      <tr>
+        <td><strong>${p.name}</strong><br><span style="color:#64748b;font-size:.75rem">${p.description||''}</span></td>
+        <td>${fmtDuration(p.duration_minutes)}</td>
+        <td>${p.bandwidth_mbps?p.bandwidth_mbps+' Mbps':'—'}</td>
+        <td style="color:#4ade80;font-weight:600">${fmt(p.price)}</td>
+        <td><span class="badge ${p.active?'badge-active':'badge-expired'}">${p.active?'Active':'Inactive'}</span></td>
+        <td>
+          <button class="btn btn-sm btn-primary" onclick="editPlan(${p.id})" style="margin-right:.3rem">Edit</button>
+          ${p.active?`<button class="btn btn-sm btn-danger" onclick="deletePlan(${p.id})">Disable</button>`:''}
+        </td>
+      </tr>`).join('');
+
+    // Populate filter dropdown
+    const sel=document.getElementById('filterPlan');
+    sel.innerHTML='<option value="">All Plans</option>'+plansData.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  } catch(e){ console.error(e); }
+}
+
+async function loadVouchers(){
+  const status=document.getElementById('filterStatus').value;
+  const plan_id=document.getElementById('filterPlan').value;
+  let url='/api/vouchers?limit=200';
+  if(status) url+='&status='+status;
+  if(plan_id) url+='&plan_id='+plan_id;
+  try {
+    const vs=await api(url);
+    const tb=document.getElementById('vouchersBody');
+    if(!vs.length){tb.innerHTML='<tr><td colspan="6" class="empty">No vouchers found</td></tr>';return;}
+    tb.innerHTML=vs.map(v=>`
+      <tr>
+        <td style="font-family:monospace;letter-spacing:.05em;font-size:.9rem">${v.code}</td>
+        <td>${v.plan_name}</td>
+        <td><span class="badge badge-${v.status}">${v.status}</span></td>
+        <td>${fmtDate(v.sold_at)}</td>
+        <td>${fmtDate(v.activated_at)}</td>
+        <td>${fmtDate(v.expires_at)}</td>
+      </tr>`).join('');
+  } catch(e){ console.error(e); }
+}
+
+// Plan modal
+function openPlanModal(plan=null){
+  document.getElementById('planModalTitle').textContent=plan?'Edit Plan':'Add Plan';
+  document.getElementById('planId').value=plan?.id||'';
+  document.getElementById('planName').value=plan?.name||'';
+  document.getElementById('planDuration').value=plan?.duration_minutes||'';
+  document.getElementById('planBw').value=plan?.bandwidth_mbps||'';
+  document.getElementById('planPrice').value=plan?.price||'';
+  document.getElementById('planDesc').value=plan?.description||'';
+  document.getElementById('planModal').classList.add('open');
+}
+function closePlanModal(){ document.getElementById('planModal').classList.remove('open'); }
+
+function editPlan(id){
+  const p=plansData.find(x=>x.id===id);
+  if(p) openPlanModal(p);
+}
+
+async function deletePlan(id){
+  if(!confirm('Disable this plan? Existing vouchers are unaffected.')) return;
+  try {
+    await api('/api/plans/'+id, 'DELETE');
+    toast('Plan disabled'); loadPlans();
+  } catch(e){ toast(e.message, true); }
+}
+
+async function savePlan(){
+  const id=document.getElementById('planId').value;
+  const body={
+    name:document.getElementById('planName').value.trim(),
+    duration_minutes:parseInt(document.getElementById('planDuration').value),
+    bandwidth_mbps:parseInt(document.getElementById('planBw').value)||null,
+    price:parseFloat(document.getElementById('planPrice').value),
+    description:document.getElementById('planDesc').value.trim(),
+    active:1
+  };
+  if(!body.name||!body.duration_minutes||isNaN(body.price)){toast('Fill all required fields',true);return;}
+  try {
+    if(id) await api('/api/plans/'+id,'PUT',body);
+    else await api('/api/plans','POST',body);
+    toast('Plan saved'); closePlanModal(); loadPlans();
+  } catch(e){ toast(e.message,true); }
+}
+
+// Init
+loadStats(); loadChart(); loadPlans(); loadVouchers();
+setInterval(()=>{ loadStats(); loadVouchers(); }, 30000);
+</script>
+</body>
+</html>

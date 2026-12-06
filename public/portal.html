@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Login – Hotspot</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1rem}
+.card{background:#1e293b;border-radius:20px;padding:2rem;width:100%;max-width:420px;border:1px solid #334155;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.logo{text-align:center;margin-bottom:1.5rem}
+.logo .icon{font-size:3rem;margin-bottom:.5rem}
+.logo h1{font-size:1.5rem;font-weight:700;color:#e2e8f0}
+.logo p{font-size:.85rem;color:#64748b;margin-top:.3rem}
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-size:.8rem;color:#94a3b8;margin-bottom:.4rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.form-group input{width:100%;background:#0f172a;border:2px solid #334155;border-radius:12px;padding:.8rem 1rem;color:#e2e8f0;font-size:1.1rem;font-family:monospace;letter-spacing:.1em;text-transform:uppercase;outline:none;text-align:center;transition:.2s}
+.form-group input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+.form-group input::placeholder{color:#334155;text-transform:none;letter-spacing:0;font-size:.9rem}
+.btn{width:100%;padding:.9rem;border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;transition:.2s;margin-top:.5rem}
+.btn-connect{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff}
+.btn-connect:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,.4)}
+.btn-connect:disabled{background:#334155;color:#475569;cursor:not-allowed;transform:none;box-shadow:none}
+/* Result states */
+.result{display:none;text-align:center;padding:1.5rem 0 .5rem}
+.result-icon{font-size:3rem;margin-bottom:.8rem}
+.result-title{font-size:1.3rem;font-weight:700;margin-bottom:.5rem}
+.result-plan{font-size:1.1rem;color:#38bdf8;font-weight:600;margin-bottom:.3rem}
+.result-info{font-size:.85rem;color:#94a3b8;margin-bottom:.2rem}
+.progress-wrap{margin:1rem 0;background:#0f172a;border-radius:999px;height:8px;overflow:hidden}
+.progress-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#2563eb,#22c55e);transition:width 1s linear}
+.countdown{font-size:2rem;font-weight:700;color:#4ade80;margin:.5rem 0}
+.error-msg{background:#3b1f1f;border:1px solid #991b1b;border-radius:10px;padding:.8rem 1rem;color:#fca5a5;font-size:.85rem;text-align:center;margin-top:.8rem;display:none}
+.already-active{background:#052e16;border:1px solid #166534;border-radius:10px;padding:1rem;text-align:center;margin-top:.8rem;display:none}
+.already-active .time{font-family:monospace;font-size:1.1rem;color:#4ade80;font-weight:700}
+.divider{text-align:center;color:#334155;font-size:.8rem;margin:1rem 0;position:relative}
+.divider::before{content:'';position:absolute;top:50%;left:0;right:0;height:1px;background:#334155;z-index:0}
+.divider span{background:#1e293b;padding:0 .8rem;position:relative;z-index:1}
+.plans-info{font-size:.8rem;color:#64748b;text-align:center;margin-top:.5rem}
+.plans-info a{color:#3b82f6;text-decoration:none}
+.spinner{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;margin-right:.5rem;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="icon">📶</div>
+    <h1>WiFi Hotspot</h1>
+    <p>Enter your voucher code to connect</p>
+  </div>
+
+  <div id="loginForm">
+    <div class="form-group">
+      <label>Voucher Code</label>
+      <input type="text" id="codeInput" placeholder="XXXX-XXXX-XXXX" maxlength="14"
+             oninput="formatCode(this)" onkeydown="if(event.key==='Enter')connect()">
+    </div>
+    <button class="btn btn-connect" id="connectBtn" onclick="connect()">Connect to WiFi</button>
+    <div class="error-msg" id="errorMsg"></div>
+    <div class="already-active" id="alreadyActive"></div>
+  </div>
+
+  <div class="result" id="resultSuccess">
+    <div class="result-icon">✅</div>
+    <div class="result-title" style="color:#4ade80">Connected!</div>
+    <div class="result-plan" id="resPlAN"></div>
+    <div class="result-info">Your internet access is now active</div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar" style="width:100%"></div></div>
+    <div class="countdown" id="countdown"></div>
+    <div class="result-info" id="resExpires"></div>
+    <div style="font-size:.8rem;color:#64748b;margin-top:.5rem" id="resBw"></div>
+  </div>
+
+  <div class="divider"><span>need a voucher?</span></div>
+  <div class="plans-info">Purchase a voucher from our <a href="/pos">sales counter</a> or ask an agent.</div>
+</div>
+
+<script>
+function formatCode(input){
+  let v=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(v.length>12) v=v.slice(0,12);
+  let formatted='';
+  for(let i=0;i<v.length;i++){
+    if(i>0&&i%4===0) formatted+='-';
+    formatted+=v[i];
+  }
+  input.value=formatted;
+}
+
+function showError(msg){
+  const el=document.getElementById('errorMsg');
+  el.textContent=msg; el.style.display='block';
+}
+function hideError(){ document.getElementById('errorMsg').style.display='none'; }
+
+async function connect(){
+  const code=document.getElementById('codeInput').value.trim();
+  if(code.replace(/-/g,'').length<12){showError('Please enter a complete voucher code (XXXX-XXXX-XXXX)');return;}
+  hideError();
+  document.getElementById('alreadyActive').style.display='none';
+
+  const btn=document.getElementById('connectBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span>Connecting…';
+
+  try {
+    // First check if already active
+    const checkR=await fetch('/api/vouchers/check/'+code.replace(/-/g,''));
+    if(checkR.ok){
+      const cv=await checkR.json();
+      if(cv.status==='active'){
+        const expires=new Date(cv.expires_at);
+        const now=new Date();
+        if(expires>now){
+          document.getElementById('alreadyActive').style.display='block';
+          document.getElementById('alreadyActive').innerHTML=`
+            <div style="color:#4ade80;font-weight:700;margin-bottom:.3rem">✅ Already Active</div>
+            <div style="font-size:.85rem;color:#94a3b8">Plan: <strong style="color:#e2e8f0">${cv.plan_name}</strong></div>
+            <div style="font-size:.85rem;color:#94a3b8;margin-top:.3rem">Time remaining:</div>
+            <div class="time" id="alreadyCountdown"></div>
+            <div style="font-size:.8rem;color:#64748b">Expires: ${expires.toLocaleString()}</div>`;
+          startCountdown('alreadyCountdown', expires);
+          btn.disabled=false; btn.textContent='Connect to WiFi';
+          return;
+        }
+      }
+    }
+
+    const r=await fetch('/api/vouchers/activate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code, ip: null, mac: null})
+    });
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.error);
+
+    // Show success
+    document.getElementById('loginForm').style.display='none';
+    const success=document.getElementById('resultSuccess');
+    success.style.display='block';
+    document.getElementById('resPlAN').textContent=data.plan_name;
+    document.getElementById('resBw').textContent=data.bandwidth_mbps?'Speed: up to '+data.bandwidth_mbps+' Mbps':'';
+    const expires=new Date(data.expires_at);
+    document.getElementById('resExpires').textContent='Expires: '+expires.toLocaleString();
+    startCountdown('countdown', expires, true);
+
+  } catch(e){
+    showError(e.message||'Failed to connect. Please try again.');
+    btn.disabled=false; btn.textContent='Connect to WiFi';
+  }
+}
+
+function startCountdown(elId, expiresAt, withProgress=false){
+  const expires=new Date(expiresAt);
+  function update(){
+    const now=new Date();
+    const diff=expires-now;
+    if(diff<=0){
+      document.getElementById(elId).textContent='Expired';
+      if(withProgress) document.getElementById('progressBar').style.width='0%';
+      return;
+    }
+    const h=Math.floor(diff/3600000);
+    const m=Math.floor((diff%3600000)/60000);
+    const s=Math.floor((diff%60000)/1000);
+    const display=[h>0?h+'h':'',m+'m',s+'s'].filter(Boolean).join(' ');
+    document.getElementById(elId).textContent=display;
+    if(withProgress){
+      // We don't know total duration from here but we can approximate
+    }
+    setTimeout(update,1000);
+  }
+  update();
+}
+</script>
+</body>
+</html>
