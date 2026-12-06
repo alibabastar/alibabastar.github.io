@@ -1,1 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HotspotPro - WiFi Voucher Manager</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="screen active">
+    <div class="login-box">
+      <div class="logo">
+        <span class="wifi-icon">&#x1F4F6;</span>
+        <h1>HotspotPro</h1>
+        <p>WiFi Voucher Business Manager</p>
+      </div>
+      <form id="loginForm">
+        <input type="text" id="loginUser" placeholder="Username" value="admin" />
+        <input type="password" id="loginPass" placeholder="Password" value="admin123" />
+        <button type="submit">Login</button>
+        <p class="hint">Default: admin / admin123</p>
+      </form>
+    </div>
+  </div>
 
+  <!-- ADMIN DASHBOARD -->
+  <div id="dashboard" class="screen">
+    <header>
+      <div class="header-left">
+        <span class="wifi-icon-sm">&#x1F4F6;</span>
+        <strong>HotspotPro</strong>
+      </div>
+      <nav>
+        <button class="nav-btn active" data-tab="overview">Overview</button>
+        <button class="nav-btn" data-tab="plans">Plans</button>
+        <button class="nav-btn" data-tab="vouchers">Vouchers</button>
+        <button class="nav-btn" data-tab="sales">Sales Log</button>
+        <button class="nav-btn" data-tab="portal">Portal Preview</button>
+      </nav>
+      <div class="header-right">
+        <span id="businessName">My Hotspot</span>
+        <button id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <!-- OVERVIEW TAB -->
+    <section class="tab active" id="tab-overview">
+      <h2>Dashboard Overview</h2>
+      <div class="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-num" id="stat-totalSales">0</div>
+          <div class="stat-label">Total Sales</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-num" id="stat-revenue">$0.00</div>
+          <div class="stat-label">Total Revenue</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-num" id="stat-activeVouchers">0</div>
+          <div class="stat-label">Active Vouchers</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-num" id="stat-unusedVouchers">0</div>
+          <div class="stat-label">Unused Vouchers</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Quick Generate Vouchers</h3>
+          <div class="form-row">
+            <label>Plan</label>
+            <select id="quickPlan"></select>
+          </div>
+          <div class="form-row">
+            <label>Quantity</label>
+            <input type="number" id="quickQty" value="10" min="1" max="100" />
+          </div>
+          <button class="btn-primary" id="quickGenBtn">Generate Vouchers</button>
+        </div>
+        <div class="card">
+          <h3>Recent Sales</h3>
+          <table class="mini-table" id="recentSalesTable">
+            <thead><tr><th>Code</th><th>Plan</th><th>Price</th><th>Time</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLANS TAB -->
+    <section class="tab" id="tab-plans">
+      <h2>Voucher Plans</h2>
+      <div class="two-col">
+        <div class="card">
+          <h3 id="planFormTitle">Add New Plan</h3>
+          <div class="form-row">
+            <label>Plan Name</label>
+            <input type="text" id="planName" placeholder="e.g. 1 Hour Plan" />
+          </div>
+          <div class="form-row">
+            <label>Duration</label>
+            <div class="inline-row">
+              <input type="number" id="planDuration" value="1" min="1" />
+              <select id="planDurationUnit">
+                <option value="min">Minutes</option>
+                <option value="hour" selected>Hours</option>
+                <option value="day">Days</option>
+                <option value="week">Weeks</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Data Limit (MB) — 0 = Unlimited</label>
+            <input type="number" id="planData" value="0" min="0" />
+          </div>
+          <div class="form-row">
+            <label>Speed Limit (Mbps) — 0 = Unlimited</label>
+            <input type="number" id="planSpeed" value="0" min="0" step="0.5" />
+          </div>
+          <div class="form-row">
+            <label>Price ($)</label>
+            <input type="number" id="planPrice" value="1.00" min="0" step="0.01" />
+          </div>
+          <div class="form-row">
+            <label>Color Tag</label>
+            <input type="color" id="planColor" value="#3b82f6" />
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="savePlanBtn">Save Plan</button>
+            <button class="btn-secondary" id="cancelPlanBtn" style="display:none">Cancel</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Existing Plans</h3>
+          <div id="plansList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VOUCHERS TAB -->
+    <section class="tab" id="tab-vouchers">
+      <h2>Voucher Inventory</h2>
+      <div class="toolbar">
+        <select id="filterPlan">
+          <option value="">All Plans</option>
+        </select>
+        <select id="filterStatus">
+          <option value="">All Status</option>
+          <option value="unused">Unused</option>
+          <option value="active">Active</option>
+          <option value="expired">Expired</option>
+        </select>
+        <button class="btn-primary" id="generateVouchersBtn">+ Generate Batch</button>
+        <button class="btn-secondary" id="printVouchersBtn">&#x1F5A8; Print Selected</button>
+        <button class="btn-danger" id="deleteUsedBtn">Delete Expired</button>
+      </div>
+      <div id="voucherGrid"></div>
+
+      <!-- Generate Modal -->
+      <div id="generateModal" class="modal-overlay" style="display:none">
+        <div class="modal">
+          <h3>Generate Voucher Batch</h3>
+          <div class="form-row">
+            <label>Plan</label>
+            <select id="genPlan"></select>
+          </div>
+          <div class="form-row">
+            <label>Quantity (1–500)</label>
+            <input type="number" id="genQty" value="10" min="1" max="500" />
+          </div>
+          <div class="form-row">
+            <label>Code Prefix (optional)</label>
+            <input type="text" id="genPrefix" placeholder="e.g. VIP" maxlength="4" />
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="confirmGenerateBtn">Generate</button>
+            <button class="btn-secondary" id="closeGenerateModal">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SALES LOG TAB -->
+    <section class="tab" id="tab-sales">
+      <h2>Sales Log</h2>
+      <div class="toolbar">
+        <input type="date" id="filterDate" />
+        <select id="filterSalesPlan">
+          <option value="">All Plans</option>
+        </select>
+        <button class="btn-secondary" id="exportCSVBtn">&#x1F4E5; Export CSV</button>
+        <button class="btn-danger" id="clearSalesBtn">Clear All Sales</button>
+      </div>
+      <div class="summary-row" id="salesSummaryRow"></div>
+      <table class="data-table" id="salesTable">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Voucher Code</th>
+            <th>Plan</th>
+            <th>Price</th>
+            <th>Customer</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- PORTAL PREVIEW TAB -->
+    <section class="tab" id="tab-portal">
+      <h2>Customer Portal Preview</h2>
+      <p class="hint-text">This is what customers see on the captive portal / hotspot login page.</p>
+      <div class="portal-settings card">
+        <h3>Portal Settings</h3>
+        <div class="form-row">
+          <label>Business Name</label>
+          <input type="text" id="portalBizName" placeholder="My Hotspot Business" />
+        </div>
+        <div class="form-row">
+          <label>Welcome Message</label>
+          <input type="text" id="portalWelcome" placeholder="Welcome! Enter your voucher code to get online." />
+        </div>
+        <div class="form-row">
+          <label>Portal Theme Color</label>
+          <input type="color" id="portalColor" value="#3b82f6" />
+        </div>
+        <button class="btn-primary" id="savePortalSettings">Save Settings</button>
+      </div>
+      <div class="portal-preview-wrapper">
+        <div class="portal-frame" id="portalFrame">
+          <div class="portal-logo" id="pvLogo">&#x1F4F6;</div>
+          <h2 id="pvBizName">My Hotspot</h2>
+          <p id="pvWelcome">Welcome! Enter your voucher code to get online.</p>
+          <input type="text" id="pvCodeInput" placeholder="Enter voucher code" />
+          <button id="pvConnectBtn" class="pv-btn">Connect</button>
+          <div id="pvMessage"></div>
+          <div class="pv-plans-section">
+            <p>Don't have a code? Buy one below:</p>
+            <div id="pvPlansList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- PRINT TEMPLATE (hidden) -->
+  <div id="printArea" style="display:none"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
