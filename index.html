@@ -1,1 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HotspotPro - WiFi Voucher Management</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Login Screen -->
+  <div id="login-screen" class="screen active">
+    <div class="login-box">
+      <div class="logo">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="24" fill="#2563eb"/>
+          <path d="M12 20c3.3-3.3 7.8-5.3 12-5.3s8.7 2 12 5.3" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M16 24c2.2-2.2 5.1-3.5 8-3.5s5.8 1.3 8 3.5" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M20 28c1.1-1.1 2.5-1.8 4-1.8s2.9.7 4 1.8" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <circle cx="24" cy="32" r="2" fill="white"/>
+        </svg>
+        <span>HotspotPro</span>
+      </div>
+      <h2>Admin Login</h2>
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="login-user" placeholder="admin" autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" />
+      </div>
+      <div id="login-error" class="error-msg hidden">Invalid username or password.</div>
+      <button class="btn btn-primary full-width" onclick="doLogin()">Sign In</button>
+      <p class="hint">Default: admin / admin123</p>
+    </div>
+  </div>
 
+  <!-- Main App -->
+  <div id="app-screen" class="screen hidden">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="24" fill="#2563eb"/>
+          <path d="M12 20c3.3-3.3 7.8-5.3 12-5.3s8.7 2 12 5.3" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M16 24c2.2-2.2 5.1-3.5 8-3.5s5.8 1.3 8 3.5" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M20 28c1.1-1.1 2.5-1.8 4-1.8s2.9.7 4 1.8" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <circle cx="24" cy="32" r="2" fill="white"/>
+        </svg>
+        <span>HotspotPro</span>
+      </div>
+      <nav>
+        <a href="#" class="nav-item active" data-page="dashboard" onclick="showPage('dashboard',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Dashboard
+        </a>
+        <a href="#" class="nav-item" data-page="generate" onclick="showPage('generate',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Generate Vouchers
+        </a>
+        <a href="#" class="nav-item" data-page="vouchers" onclick="showPage('vouchers',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/></svg>
+          Voucher List
+        </a>
+        <a href="#" class="nav-item" data-page="sales" onclick="showPage('sales',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          Sales Report
+        </a>
+        <a href="#" class="nav-item" data-page="plans" onclick="showPage('plans',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          Plans &amp; Pricing
+        </a>
+        <a href="#" class="nav-item" data-page="portal" onclick="showPage('portal',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/></svg>
+          Customer Portal
+        </a>
+        <a href="#" class="nav-item" data-page="settings" onclick="showPage('settings',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="btn btn-outline" onclick="doLogout()">Logout</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- Dashboard -->
+      <div id="page-dashboard" class="page active">
+        <h1 class="page-title">Dashboard</h1>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/></svg></div>
+            <div>
+              <div class="stat-value" id="stat-total">0</div>
+              <div class="stat-label">Total Vouchers</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+            <div>
+              <div class="stat-value" id="stat-active">0</div>
+              <div class="stat-label">Active / In-Use</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div>
+              <div class="stat-value" id="stat-unused">0</div>
+              <div class="stat-label">Unused Vouchers</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+            <div>
+              <div class="stat-value" id="stat-revenue">$0.00</div>
+              <div class="stat-label">Total Revenue</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-row">
+          <div class="card flex-2">
+            <h3>Recent Voucher Activity</h3>
+            <table class="table" id="recent-table">
+              <thead><tr><th>Code</th><th>Plan</th><th>Status</th><th>Created</th></tr></thead>
+              <tbody id="recent-tbody"></tbody>
+            </table>
+          </div>
+          <div class="card flex-1">
+            <h3>Sales by Plan</h3>
+            <div id="plan-chart"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generate Vouchers -->
+      <div id="page-generate" class="page hidden">
+        <h1 class="page-title">Generate Vouchers</h1>
+        <div class="card">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Voucher Plan</label>
+              <select id="gen-plan"></select>
+            </div>
+            <div class="form-group">
+              <label>Quantity</label>
+              <input type="number" id="gen-qty" value="10" min="1" max="500" />
+            </div>
+            <div class="form-group">
+              <label>Prefix (optional)</label>
+              <input type="text" id="gen-prefix" placeholder="e.g. VIP" maxlength="6" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Expiry days from first use (0 = no expiry)</label>
+              <input type="number" id="gen-expiry" value="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Batch Label (optional)</label>
+              <input type="text" id="gen-batch" placeholder="e.g. Dec-2026-Promo" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="generateVouchers()">Generate Vouchers</button>
+          </div>
+        </div>
+
+        <div id="gen-result" class="card hidden">
+          <div class="gen-result-header">
+            <h3 id="gen-result-title">Generated Vouchers</h3>
+            <div class="btn-row">
+              <button class="btn btn-outline" onclick="printVouchers()">Print / PDF</button>
+              <button class="btn btn-outline" onclick="copyVouchers()">Copy Codes</button>
+              <button class="btn btn-outline" onclick="exportCSV()">Export CSV</button>
+            </div>
+          </div>
+          <div id="voucher-print-area" class="voucher-grid"></div>
+        </div>
+      </div>
+
+      <!-- Voucher List -->
+      <div id="page-vouchers" class="page hidden">
+        <h1 class="page-title">Voucher List</h1>
+        <div class="card">
+          <div class="filter-row">
+            <input type="text" id="voucher-search" placeholder="Search code or batch..." oninput="renderVoucherList()" />
+            <select id="voucher-filter-status" onchange="renderVoucherList()">
+              <option value="">All Status</option>
+              <option value="unused">Unused</option>
+              <option value="active">Active</option>
+              <option value="expired">Expired</option>
+            </select>
+            <select id="voucher-filter-plan" onchange="renderVoucherList()">
+              <option value="">All Plans</option>
+            </select>
+            <button class="btn btn-danger-outline" onclick="deleteSelected()">Delete Selected</button>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="select-all" onchange="toggleSelectAll(this)" /></th>
+                <th>Code</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Batch</th>
+                <th>Created</th>
+                <th>Used On</th>
+                <th>Expires</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="voucher-tbody"></tbody>
+          </table>
+          <div class="pagination" id="voucher-pagination"></div>
+        </div>
+      </div>
+
+      <!-- Sales Report -->
+      <div id="page-sales" class="page hidden">
+        <h1 class="page-title">Sales Report</h1>
+        <div class="filter-row card">
+          <div class="form-group">
+            <label>From</label>
+            <input type="date" id="sales-from" />
+          </div>
+          <div class="form-group">
+            <label>To</label>
+            <input type="date" id="sales-to" />
+          </div>
+          <button class="btn btn-primary" onclick="renderSales()">Filter</button>
+          <button class="btn btn-outline" onclick="exportSalesCSV()">Export CSV</button>
+        </div>
+        <div class="stats-grid" style="margin-bottom:1.5rem;">
+          <div class="stat-card"><div class="stat-icon blue"></div><div><div class="stat-value" id="s-sold">0</div><div class="stat-label">Vouchers Sold</div></div></div>
+          <div class="stat-card"><div class="stat-icon green"></div><div><div class="stat-value" id="s-revenue">$0.00</div><div class="stat-label">Revenue</div></div></div>
+          <div class="stat-card"><div class="stat-icon orange"></div><div><div class="stat-value" id="s-avg">$0.00</div><div class="stat-label">Avg per Voucher</div></div></div>
+        </div>
+        <div class="card">
+          <h3>Sales by Plan</h3>
+          <table class="table">
+            <thead><tr><th>Plan</th><th>Qty Sold</th><th>Price Each</th><th>Revenue</th></tr></thead>
+            <tbody id="sales-plan-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card" style="margin-top:1rem;">
+          <h3>Transaction Log</h3>
+          <table class="table">
+            <thead><tr><th>Code</th><th>Plan</th><th>Price</th><th>Used On</th><th>Status</th></tr></thead>
+            <tbody id="sales-log-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Plans & Pricing -->
+      <div id="page-plans" class="page hidden">
+        <h1 class="page-title">Plans &amp; Pricing</h1>
+        <div class="card">
+          <div class="btn-row" style="margin-bottom:1rem;">
+            <button class="btn btn-primary" onclick="openPlanModal()">+ Add Plan</button>
+          </div>
+          <table class="table">
+            <thead><tr><th>Name</th><th>Duration</th><th>Data Limit</th><th>Speed</th><th>Price</th><th>Color</th><th>Actions</th></tr></thead>
+            <tbody id="plans-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Customer Portal Preview -->
+      <div id="page-portal" class="page hidden">
+        <h1 class="page-title">Customer Captive Portal</h1>
+        <p class="page-sub">This is the page your customers see when they connect to your hotspot. You can customize the look and test voucher redemption here.</p>
+        <div class="portal-preview-wrap">
+          <div class="portal-preview">
+            <div class="portal-box" id="portal-box">
+              <div class="portal-logo" id="portal-logo-preview"></div>
+              <h2 id="portal-title-preview">Free WiFi Access</h2>
+              <p id="portal-subtitle-preview">Enter your voucher code to connect</p>
+              <div class="form-group">
+                <input type="text" id="portal-code-input" placeholder="e.g. HOTSPOT-ABCD1234" style="text-transform:uppercase;letter-spacing:2px;" />
+              </div>
+              <button class="btn btn-primary full-width" id="portal-btn" onclick="redeemVoucher()">Connect Now</button>
+              <div id="portal-result" class="hidden" style="margin-top:1rem;text-align:center;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:1.5rem;">
+          <h3>Portal Customization</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Title</label>
+              <input type="text" id="cust-title" oninput="updatePortalPreview()" />
+            </div>
+            <div class="form-group">
+              <label>Subtitle</label>
+              <input type="text" id="cust-subtitle" oninput="updatePortalPreview()" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Background Color</label>
+              <input type="color" id="cust-bg" oninput="updatePortalPreview()" />
+            </div>
+            <div class="form-group">
+              <label>Button Color</label>
+              <input type="color" id="cust-btn" oninput="updatePortalPreview()" />
+            </div>
+            <div class="form-group">
+              <label>Business Name</label>
+              <input type="text" id="cust-biz" oninput="updatePortalPreview()" />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="savePortalSettings()">Save Portal Settings</button>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div id="page-settings" class="page hidden">
+        <h1 class="page-title">Settings</h1>
+        <div class="card">
+          <h3>Admin Account</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Username</label>
+              <input type="text" id="set-username" />
+            </div>
+            <div class="form-group">
+              <label>New Password</label>
+              <input type="password" id="set-password" placeholder="Leave blank to keep current" />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+        </div>
+        <div class="card" style="margin-top:1rem;">
+          <h3>Business Info</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Business Name</label>
+              <input type="text" id="set-biz-name" />
+            </div>
+            <div class="form-group">
+              <label>Currency Symbol</label>
+              <input type="text" id="set-currency" maxlength="3" style="max-width:80px;" />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveBizSettings()">Save</button>
+        </div>
+        <div class="card" style="margin-top:1rem;">
+          <h3>Data Management</h3>
+          <div class="btn-row">
+            <button class="btn btn-outline" onclick="exportAllData()">Export All Data (JSON)</button>
+            <button class="btn btn-danger-outline" onclick="clearAllVouchers()">Clear All Vouchers</button>
+            <button class="btn btn-danger-outline" onclick="factoryReset()">Factory Reset</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Plan Modal -->
+  <div id="plan-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 id="plan-modal-title">Add Plan</h3>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Plan Name</label>
+          <input type="text" id="plan-name" placeholder="e.g. 1 Hour" />
+        </div>
+        <div class="form-group">
+          <label>Price</label>
+          <input type="number" id="plan-price" placeholder="1.00" step="0.01" min="0" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Duration (minutes, 0=unlimited)</label>
+          <input type="number" id="plan-duration" placeholder="60" min="0" />
+        </div>
+        <div class="form-group">
+          <label>Data Limit (MB, 0=unlimited)</label>
+          <input type="number" id="plan-data" placeholder="500" min="0" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Speed Limit (Mbps, 0=unlimited)</label>
+          <input type="number" id="plan-speed" placeholder="10" min="0" />
+        </div>
+        <div class="form-group">
+          <label>Color</label>
+          <input type="color" id="plan-color" value="#2563eb" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group full">
+          <label>Description</label>
+          <input type="text" id="plan-desc" placeholder="Describe this plan..." />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="savePlan()">Save Plan</button>
+        <button class="btn btn-outline" onclick="closePlanModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
