@@ -1,1 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WiFi Voucher Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="toast-container"></div>
 
+  <!-- ===== CUSTOMER PORTAL ===== -->
+  <div class="portal-bg" id="portal-screen">
+    <div class="portal-card">
+      <div class="portal-logo">
+        <div class="wifi-icon" id="portal-emoji">📶</div>
+        <h1 id="portal-biz-name">WiFi Hotspot</h1>
+        <p id="portal-tagline">Fast & Reliable Internet Access</p>
+      </div>
+
+      <div id="portal-msg-banner" class="alert alert-info hidden"></div>
+
+      <!-- Connect Form -->
+      <div id="connect-form">
+        <div class="form-group">
+          <label for="voucher-code-input">Enter Your Voucher Code</label>
+          <input
+            type="text"
+            id="voucher-code-input"
+            class="voucher-input"
+            placeholder="XXXX-XXXX-XXXX"
+            maxlength="14"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" onclick="connectVoucher()">
+          🌐 Connect to Internet
+        </button>
+      </div>
+
+      <!-- Result -->
+      <div class="connect-result" id="connect-result">
+        <div class="result-card" id="result-card-content">
+          <!-- filled by JS -->
+        </div>
+        <div style="margin-top:16px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="checkStatus()">📊 Check Status</button>
+          <button class="btn btn-outline btn-sm" onclick="resetPortal()">← Use Another Code</button>
+        </div>
+      </div>
+
+      <!-- Status Panel -->
+      <div id="status-panel" class="hidden">
+        <div class="status-info" id="status-info-content">
+          <!-- filled by JS -->
+        </div>
+        <div style="margin-top:16px; text-align:center">
+          <button class="btn btn-outline btn-sm" onclick="resetPortal()">← Back</button>
+        </div>
+      </div>
+
+      <div class="check-link">
+        <a href="#" onclick="toggleStatusCheck(); return false;">Check voucher status</a>
+        &nbsp;·&nbsp;
+        <a href="admin.html">Admin Panel</a>
+      </div>
+
+      <div id="contact-info" class="text-center text-muted mt-4" style="font-size:12px"></div>
+    </div>
+
+    <div class="portal-footer">
+      Powered by WiFi Voucher System &nbsp;·&nbsp; Fast · Secure · Reliable
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    // Load branding from settings
+    function loadBranding() {
+      const db = loadDB();
+      const s = db.settings;
+      document.title = s.businessName + ' – WiFi Portal';
+      document.getElementById('portal-biz-name').textContent = s.businessName;
+      document.getElementById('portal-tagline').textContent = s.tagline || 'Fast & Reliable Internet Access';
+      document.getElementById('portal-emoji').textContent = s.logoEmoji || '📶';
+      if (s.portalMessage) {
+        const banner = document.getElementById('portal-msg-banner');
+        banner.textContent = s.portalMessage;
+        banner.classList.remove('hidden');
+      }
+      if (s.contactInfo) {
+        document.getElementById('contact-info').textContent = '📞 ' + s.contactInfo;
+      }
+    }
+
+    // Auto-format voucher code as user types
+    document.addEventListener('DOMContentLoaded', () => {
+      loadBranding();
+      const inp = document.getElementById('voucher-code-input');
+      inp.addEventListener('input', (e) => {
+        let val = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        let formatted = '';
+        for (let i = 0; i < val.length && i < 12; i++) {
+          if (i === 4 || i === 8) formatted += '-';
+          formatted += val[i];
+        }
+        inp.value = formatted;
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') connectVoucher();
+      });
+    });
+
+    function connectVoucher() {
+      const code = document.getElementById('voucher-code-input').value.trim();
+      if (!code) { showToast('Please enter a voucher code', 'error'); return; }
+
+      const result = activateVoucher(code, navigator.userAgent.includes('Mobile') ? 'Mobile Device' : 'Desktop/PC');
+
+      if (!result.ok) {
+        showToast(result.msg, 'error');
+        return;
+      }
+
+      const v = result.voucher;
+      const pkg = result.package;
+      const db = loadDB();
+      const sym = db.settings.currencySymbol || 'KSh';
+
+      const timeLeft = formatTimeLeft(v.expiresAt);
+      const pct = Math.max(0, Math.min(100, ((v.expiresAt - Date.now()) / (pkg.duration * 1000)) * 100));
+
+      document.getElementById('result-card-content').innerHTML = `
+        <div class="result-pkg">✅ ${result.reused ? 'Already Active' : 'Voucher Activated!'}</div>
+        <div class="result-name">${pkg.name}</div>
+        <div class="result-details">
+          <div class="result-detail">
+            <div class="label">Time Left</div>
+            <div class="val" id="live-timer">${timeLeft}</div>
+          </div>
+          <div class="result-detail">
+            <div class="label">Data</div>
+            <div class="val">${formatData(pkg.data)}</div>
+          </div>
+          <div class="result-detail">
+            <div class="label">Speed</div>
+            <div class="val">${pkg.speed || 'Shared'}</div>
+          </div>
+        </div>
+        <div style="margin-top:16px; background:rgba(255,255,255,.15); border-radius:6px; height:8px; overflow:hidden">
+          <div style="height:100%; width:${pct}%; background:#fff; border-radius:6px; transition:width .5s"></div>
+        </div>
+        <div class="result-code">Code: ${v.code}</div>
+      `;
+
+      document.getElementById('connect-result').classList.add('show');
+      document.getElementById('connect-form').style.display = 'none';
+
+      // Live countdown
+      if (v.expiresAt) {
+        const timerEl = document.getElementById('live-timer');
+        const interval = setInterval(() => {
+          const left = formatTimeLeft(v.expiresAt);
+          if (timerEl) timerEl.textContent = left;
+          if (left === 'Expired') clearInterval(interval);
+        }, 1000);
+      }
+
+      if (!result.reused) showToast('Connected! Enjoy your internet.', 'success');
+    }
+
+    function checkStatus() {
+      const code = document.getElementById('voucher-code-input').value.trim();
+      showStatusFor(code);
+    }
+
+    function toggleStatusCheck() {
+      const code = prompt('Enter your voucher code to check status:');
+      if (code) {
+        document.getElementById('voucher-code-input').value = code.trim().toUpperCase();
+        showStatusFor(code);
+      }
+    }
+
+    function showStatusFor(code) {
+      if (!code) return;
+      refreshExpired();
+      const v = findVoucher(code);
+      if (!v) { showToast('Voucher not found', 'error'); return; }
+      const db = loadDB();
+      const sym = db.settings.currencySymbol || 'KSh';
+      const pkg = db.packages.find(p => p.id === v.packageId);
+      const pct = v.expiresAt ? Math.max(0, Math.min(100, ((v.expiresAt - Date.now()) / (pkg.duration * 1000)) * 100)) : 0;
+      const statusColors = { unused: 'var(--primary)', active: 'var(--success)', expired: 'var(--text-muted)' };
+
+      document.getElementById('status-info-content').innerHTML = `
+        <div style="text-align:center; margin-bottom:16px">
+          <span class="badge badge-${v.status === 'active' ? 'success' : v.status === 'unused' ? 'primary' : 'muted'}" style="font-size:13px; padding:6px 16px">
+            ${v.status.toUpperCase()}
+          </span>
+        </div>
+        <div class="info-row"><span class="info-label">Voucher Code</span><span class="info-val font-mono">${v.code}</span></div>
+        <div class="info-row"><span class="info-label">Package</span><span class="info-val">${pkg ? pkg.name : 'Unknown'}</span></div>
+        ${pkg ? `<div class="info-row"><span class="info-label">Duration</span><span class="info-val">${formatDuration(pkg.duration)}</span></div>` : ''}
+        ${pkg ? `<div class="info-row"><span class="info-label">Data Limit</span><span class="info-val">${formatData(pkg.data)}</span></div>` : ''}
+        ${v.activatedAt ? `<div class="info-row"><span class="info-label">Activated</span><span class="info-val">${formatDate(v.activatedAt)}</span></div>` : ''}
+        ${v.expiresAt ? `<div class="info-row"><span class="info-label">Expires</span><span class="info-val">${formatDate(v.expiresAt)}</span></div>` : ''}
+        ${v.status === 'active' ? `
+          <div class="info-row"><span class="info-label">Time Remaining</span><span class="info-val" style="color:var(--success)" id="status-timer">${formatTimeLeft(v.expiresAt)}</span></div>
+          <div style="margin-top:12px">
+            <div class="flex justify-between" style="font-size:12px; color:var(--text-muted); margin-bottom:4px">
+              <span>Time Used</span><span>${Math.round(100 - pct)}%</span>
+            </div>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('connect-form').style.display = 'none';
+      document.getElementById('connect-result').classList.remove('show');
+      document.getElementById('status-panel').classList.remove('hidden');
+
+      if (v.status === 'active' && v.expiresAt) {
+        const timerEl = document.getElementById('status-timer');
+        const interval = setInterval(() => {
+          if (timerEl) timerEl.textContent = formatTimeLeft(v.expiresAt);
+          else clearInterval(interval);
+        }, 1000);
+      }
+    }
+
+    function resetPortal() {
+      document.getElementById('connect-form').style.display = '';
+      document.getElementById('connect-result').classList.remove('show');
+      document.getElementById('status-panel').classList.add('hidden');
+      document.getElementById('voucher-code-input').value = '';
+      document.getElementById('voucher-code-input').focus();
+    }
+  </script>
+</body>
+</html>
