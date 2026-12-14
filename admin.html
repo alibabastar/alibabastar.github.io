@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin – WiFi Voucher System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="toast-container"></div>
+
+  <!-- ===== LOGIN SCREEN ===== -->
+  <div id="login-screen" class="portal-bg">
+    <div class="portal-card" style="max-width:380px">
+      <div class="portal-logo">
+        <div class="wifi-icon">🔐</div>
+        <h1>Admin Login</h1>
+        <p>WiFi Voucher System</p>
+      </div>
+      <div class="form-group">
+        <label>Admin Password</label>
+        <input type="password" id="login-pwd" class="form-control" placeholder="Enter password" style="font-size:16px">
+      </div>
+      <div id="login-error" class="alert alert-danger hidden"></div>
+      <button class="btn btn-primary btn-lg btn-block" onclick="doLogin()">🔓 Login</button>
+      <div class="text-center mt-4">
+        <a href="index.html" style="font-size:13px; color:var(--text-muted)">← Back to Customer Portal</a>
+      </div>
+      <div class="text-muted text-center mt-4" style="font-size:11px">Default password: <code>admin123</code></div>
+    </div>
+  </div>
+
+  <!-- ===== ADMIN APP ===== -->
+  <div id="admin-app" class="admin-layout hidden">
+
+    <!-- Sidebar Overlay (mobile) -->
+    <div id="sidebar-overlay" class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon" id="admin-logo-icon">📶</div>
+        <div>
+          <h1 id="admin-biz-name">QuickWifi</h1>
+          <p>Admin Dashboard</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-label">Overview</div>
+          <button class="nav-item active" data-section="dashboard" onclick="showSection('dashboard')">
+            <span class="icon">📊</span> Dashboard
+          </button>
+        </div>
+        <div class="nav-section">
+          <div class="nav-label">Management</div>
+          <button class="nav-item" data-section="packages" onclick="showSection('packages')">
+            <span class="icon">📦</span> Packages
+          </button>
+          <button class="nav-item" data-section="generate" onclick="showSection('generate')">
+            <span class="icon">⚡</span> Generate Vouchers
+          </button>
+          <button class="nav-item" data-section="vouchers" onclick="showSection('vouchers')">
+            <span class="icon">🎫</span> All Vouchers
+          </button>
+        </div>
+        <div class="nav-section">
+          <div class="nav-label">Reports</div>
+          <button class="nav-item" data-section="sales" onclick="showSection('sales')">
+            <span class="icon">💰</span> Sales & Revenue
+          </button>
+          <button class="nav-item" data-section="print" onclick="showSection('print')">
+            <span class="icon">🖨</span> Print Vouchers
+          </button>
+        </div>
+        <div class="nav-section">
+          <div class="nav-label">System</div>
+          <button class="nav-item" data-section="settings" onclick="showSection('settings')">
+            <span class="icon">⚙️</span> Settings
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="index.html">🌐 Customer Portal</a>
+        <a href="#" onclick="doLogout(); return false;" style="margin-top:4px">🚪 Logout</a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+      <div class="admin-topbar">
+        <div style="display:flex; align-items:center; gap:12px">
+          <button class="menu-toggle" onclick="openSidebar()">☰</button>
+          <h2 id="page-title">Dashboard</h2>
+        </div>
+        <div class="topbar-right">
+          <span id="topbar-biz" style="font-size:13px; color:var(--text-muted)"></span>
+          <button class="btn btn-primary btn-sm" onclick="showSection('generate')">+ New Vouchers</button>
+        </div>
+      </div>
+
+      <div class="admin-content">
+
+        <!-- ===== DASHBOARD ===== -->
+        <section id="section-dashboard" class="page-section active">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon blue">🎫</div>
+              <div>
+                <div class="stat-label">Total Vouchers</div>
+                <div class="stat-value" id="stat-total">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon green">✅</div>
+              <div>
+                <div class="stat-label">Unused</div>
+                <div class="stat-value" id="stat-unused">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon purple">🌐</div>
+              <div>
+                <div class="stat-label">Active Now</div>
+                <div class="stat-value" id="stat-active">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon orange">💰</div>
+              <div>
+                <div class="stat-label">Total Revenue</div>
+                <div class="stat-value" id="stat-revenue">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon green">📈</div>
+              <div>
+                <div class="stat-label">Today's Revenue</div>
+                <div class="stat-value" id="stat-today-rev">0</div>
+                <div class="stat-sub" id="stat-today-sales">0 sales today</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon blue">📦</div>
+              <div>
+                <div class="stat-label">Packages</div>
+                <div class="stat-value" id="stat-packages">0</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon red">⌛</div>
+              <div>
+                <div class="stat-label">Expired</div>
+                <div class="stat-value" id="stat-expired">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Recent Sales</h3>
+              <button class="btn btn-outline btn-sm" onclick="showSection('sales')">View All</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Voucher Code</th>
+                    <th>Package</th>
+                    <th>Amount</th>
+                    <th>Device</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-sales-body">
+                  <tr><td colspan="5" class="text-center text-muted" style="padding:24px">No sales yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PACKAGES ===== -->
+        <section id="section-packages" class="page-section">
+          <div class="section-header">
+            <h2>Internet Packages</h2>
+            <button class="btn btn-primary" onclick="openPackageModal()">+ New Package</button>
+          </div>
+          <div id="packages-container" class="packages-grid">
+            <div class="empty-state"><div class="empty-icon">📦</div><p>Loading…</p></div>
+          </div>
+        </section>
+
+        <!-- ===== GENERATE ===== -->
+        <section id="section-generate" class="page-section">
+          <div class="section-header">
+            <h2>Generate Vouchers</h2>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h3>⚡ Batch Generate</h3></div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Select Package</label>
+                  <select id="gen-package" class="form-control"></select>
+                </div>
+                <div class="form-group">
+                  <label>Number of Vouchers (1–500)</label>
+                  <input type="number" id="gen-count" class="form-control" value="10" min="1" max="500">
+                </div>
+                <button id="gen-btn" class="btn btn-primary btn-block" onclick="generateVouchers()">
+                  ⚡ Generate Vouchers
+                </button>
+              </div>
+            </div>
+
+            <div class="card hidden" id="gen-result">
+              <div class="card-header">
+                <h3>Generated Codes</h3>
+                <div style="display:flex; gap:8px">
+                  <button class="btn btn-outline btn-sm" onclick="copyGeneratedCodes()">📋 Copy All</button>
+                  <button class="btn btn-primary btn-sm" onclick="printGeneratedVouchers()">🖨 Print</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="gen-summary"></div>
+                <pre id="gen-code-list" style="background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:16px; font-family:'Courier New',monospace; font-size:14px; letter-spacing:1px; line-height:2; max-height:300px; overflow-y:auto; white-space:pre-wrap"></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== ALL VOUCHERS ===== -->
+        <section id="section-vouchers" class="page-section">
+          <div class="section-header">
+            <h2>All Vouchers</h2>
+            <div style="display:flex; gap:8px; flex-wrap:wrap">
+              <button class="btn btn-warning btn-sm" onclick="deleteAllExpired()">🗑 Clear Expired</button>
+              <button class="btn btn-primary btn-sm" onclick="showSection('generate')">+ Generate</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <select id="filter-status" onchange="applyVoucherFilter()">
+              <option value="">All Status</option>
+              <option value="unused">Unused</option>
+              <option value="active">Active</option>
+              <option value="expired">Expired</option>
+            </select>
+            <select id="filter-pkg" onchange="applyVoucherFilter()">
+              <option value="">All Packages</option>
+            </select>
+            <input type="text" id="filter-search" placeholder="Search code…" oninput="applyVoucherFilter()" style="flex:1; min-width:160px">
+            <span id="voucher-count" class="badge badge-primary"></span>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Package</th>
+                    <th>Price</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="vouchers-tbody">
+                  <tr><td colspan="6" class="text-center text-muted" style="padding:24px">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== SALES ===== -->
+        <section id="section-sales" class="page-section">
+          <div class="section-header">
+            <h2>Sales & Revenue</h2>
+            <button class="btn btn-outline btn-sm" onclick="exportData()">⬇ Export Data</button>
+          </div>
+
+          <div class="stats-grid" style="margin-bottom:24px">
+            <div class="stat-card">
+              <div class="stat-icon green">💵</div>
+              <div>
+                <div class="stat-label">Total Revenue</div>
+                <div class="stat-value" id="sales-total-rev">-</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon blue">📅</div>
+              <div>
+                <div class="stat-label">Today</div>
+                <div class="stat-value" id="sales-today-rev">-</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon purple">🗓</div>
+              <div>
+                <div class="stat-label">This Month</div>
+                <div class="stat-value" id="sales-month-rev">-</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon orange">🔢</div>
+              <div>
+                <div class="stat-label">Total Sold</div>
+                <div class="stat-value" id="sales-total-count">-</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:24px">
+            <div class="card">
+              <div class="card-header"><h3>Revenue by Package</h3></div>
+              <div class="card-body" id="pkg-breakdown">
+                <div class="text-muted text-center">No data</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Transaction History</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Voucher Code</th>
+                    <th>Package</th>
+                    <th>Amount</th>
+                    <th>Device</th>
+                    <th>Date & Time</th>
+                  </tr>
+                </thead>
+                <tbody id="sales-tbody">
+                  <tr><td colspan="5" class="text-center text-muted" style="padding:24px">No sales yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PRINT ===== -->
+        <section id="section-print" class="page-section">
+          <div class="section-header">
+            <h2>Print Vouchers</h2>
+            <button class="btn btn-primary" onclick="printVouchers()">🖨 Print Page</button>
+          </div>
+
+          <div class="filter-bar" style="margin-bottom:16px">
+            <select id="print-pkg-filter" onchange="applyPrintFilter()">
+              <option value="">All Packages</option>
+            </select>
+            <select id="print-status-filter" onchange="applyPrintFilter()">
+              <option value="">All Status</option>
+              <option value="unused">Unused Only</option>
+              <option value="active">Active</option>
+            </select>
+          </div>
+
+          <div id="print-grid" class="voucher-print-grid">
+            <div class="empty-state"><div class="empty-icon">🎫</div><p>Loading…</p></div>
+          </div>
+        </section>
+
+        <!-- ===== SETTINGS ===== -->
+        <section id="section-settings" class="page-section">
+          <div class="section-header">
+            <h2>Settings</h2>
+          </div>
+          <div class="settings-grid">
+
+            <div class="card">
+              <div class="card-header"><h3>🏪 Business Info</h3></div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Business / Hotspot Name</label>
+                  <input type="text" id="set-biz-name" class="form-control" placeholder="QuickWifi Hotspot">
+                </div>
+                <div class="form-group">
+                  <label>Tagline</label>
+                  <input type="text" id="set-tagline" class="form-control" placeholder="Fast & Reliable Internet">
+                </div>
+                <div class="form-group">
+                  <label>Portal Welcome Message</label>
+                  <input type="text" id="set-portal-msg" class="form-control" placeholder="Enter your voucher code to connect">
+                </div>
+                <div class="form-group">
+                  <label>Contact Info (shown on portal)</label>
+                  <input type="text" id="set-contact" class="form-control" placeholder="0712 345 678">
+                </div>
+                <div class="form-group">
+                  <label>Logo Emoji</label>
+                  <input type="text" id="set-logo-emoji" class="form-control" placeholder="📶" maxlength="4" style="font-size:24px">
+                </div>
+                <button class="btn btn-primary btn-block" onclick="saveSettings()">💾 Save Settings</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>💱 Currency</h3></div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Currency Code (e.g. KES, USD, NGN)</label>
+                  <input type="text" id="set-currency" class="form-control" placeholder="KES" maxlength="5">
+                </div>
+                <div class="form-group">
+                  <label>Currency Symbol (e.g. KSh, $, ₦)</label>
+                  <input type="text" id="set-currency-sym" class="form-control" placeholder="KSh" maxlength="5">
+                </div>
+                <button class="btn btn-primary btn-block" onclick="saveSettings()">💾 Save</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>🔐 Change Password</h3></div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Current Password</label>
+                  <input type="password" id="set-current-pwd" class="form-control" placeholder="Current password">
+                </div>
+                <div class="form-group">
+                  <label>New Password</label>
+                  <input type="password" id="set-new-pwd" class="form-control" placeholder="New password">
+                </div>
+                <div class="form-group">
+                  <label>Confirm New Password</label>
+                  <input type="password" id="set-confirm-pwd" class="form-control" placeholder="Confirm new password">
+                </div>
+                <button class="btn btn-warning btn-block" onclick="changeAdminPassword()">🔑 Change Password</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>💾 Data & Backup</h3></div>
+              <div class="card-body">
+                <p class="text-muted" style="margin-bottom:16px; font-size:13px">Export all data as a JSON backup file, or restore from a previous backup.</p>
+                <button class="btn btn-outline btn-block" onclick="exportData()" style="margin-bottom:10px">⬇ Export Backup</button>
+                <label class="btn btn-outline btn-block" style="cursor:pointer; margin-bottom:16px">
+                  ⬆ Import Backup
+                  <input type="file" accept=".json" onchange="importData(event)" style="display:none">
+                </label>
+                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0">
+                <p class="text-muted" style="font-size:12px; margin-bottom:10px; color:var(--danger)">⚠️ Danger Zone</p>
+                <button class="btn btn-danger btn-block" onclick="resetAllData()">🗑 Reset All Data</button>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div><!-- /admin-content -->
+    </main>
+  </div><!-- /admin-app -->
+
+  <!-- ===== PACKAGE MODAL ===== -->
+  <div id="pkg-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="pkg-modal-title">New Package</h3>
+        <button class="modal-close" onclick="document.getElementById('pkg-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="pkg-edit-id">
+        <div class="form-group">
+          <label>Package Name *</label>
+          <input type="text" id="pkg-name" class="form-control" placeholder="e.g. 1 Hour, Daily">
+        </div>
+        <div class="form-group">
+          <label>Duration (seconds) *</label>
+          <input type="number" id="pkg-duration" class="form-control" placeholder="3600 = 1 hour">
+          <small class="text-muted">1 hr=3600 · 1 day=86400 · 1 week=604800</small>
+        </div>
+        <div class="form-group">
+          <label>Data Limit (MB) — leave blank for unlimited</label>
+          <input type="number" id="pkg-data" class="form-control" placeholder="e.g. 1024 for 1GB">
+        </div>
+        <div class="form-group">
+          <label>Speed</label>
+          <input type="text" id="pkg-speed" class="form-control" placeholder="e.g. 5 Mbps, Shared">
+        </div>
+        <div class="form-group">
+          <label>Price (<span id="pkg-currency-label">KSh</span>) *</label>
+          <input type="number" id="pkg-price" class="form-control" placeholder="e.g. 50">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="document.getElementById('pkg-modal').classList.add('hidden')">Cancel</button>
+        <button class="btn btn-primary" onclick="savePackage()">Save Package</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="admin.js"></script>
+  <script>
+    // Load sidebar branding after auth check
+    function initAdminBranding() {
+      const db = loadDB();
+      document.getElementById('admin-biz-name').textContent = db.settings.businessName || 'QuickWifi';
+      document.getElementById('admin-logo-icon').textContent = db.settings.logoEmoji || '📶';
+      document.getElementById('topbar-biz').textContent = db.settings.businessName || '';
+      document.title = 'Admin – ' + (db.settings.businessName || 'WiFi Voucher System');
+    }
+
+    // Override checkLogin to also init branding
+    const _origCheck = checkLogin;
+    document.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem('wvs_admin_auth') === '1') {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('admin-app').classList.remove('hidden');
+        initAdminBranding();
+        showSection('dashboard');
+      }
+    });
+  </script>
+</body>
+</html>
