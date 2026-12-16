@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard – WiFi Voucher Manager</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-mount"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Dashboard</div>
+      <div class="topbar-actions">
+        <div class="user-badge" id="user-badge">Admin</div>
+      </div>
+    </div>
+    <div class="page-body">
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card blue"><div class="stat-label">Total Vouchers</div><div class="stat-value" id="s-total">—</div></div>
+        <div class="stat-card"><div class="stat-label">Unused</div><div class="stat-value" id="s-unused">—</div></div>
+        <div class="stat-card orange"><div class="stat-label">Sold</div><div class="stat-value" id="s-sold">—</div></div>
+        <div class="stat-card green"><div class="stat-label">Active</div><div class="stat-value" id="s-active">—</div></div>
+        <div class="stat-card green"><div class="stat-label">Total Revenue</div><div class="stat-value" id="s-revenue">—</div></div>
+        <div class="stat-card blue"><div class="stat-label">This Week</div><div class="stat-value" id="s-week">—</div><div class="stat-sub">Revenue (7 days)</div></div>
+        <div class="stat-card"><div class="stat-label">Total Sales</div><div class="stat-value" id="s-sales">—</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <!-- Revenue by Package -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Revenue by Package</div></div>
+          <div id="pkg-chart"></div>
+        </div>
+        <!-- Quick Actions -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Quick Actions</div></div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <a href="/admin/vouchers" class="btn btn-primary">🎟️ Manage Vouchers</a>
+            <a href="/admin/packages" class="btn btn-outline">📦 Manage Packages</a>
+            <a href="/admin/sales"    class="btn btn-outline">💰 View Sales History</a>
+            <a href="/portal" target="_blank" class="btn btn-outline">🌐 Open User Portal</a>
+          </div>
+          <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+            <div class="card-title" style="margin-bottom:12px">Change Password</div>
+            <div class="form-group">
+              <input type="password" id="cur-pw" placeholder="Current password">
+            </div>
+            <div class="form-group">
+              <input type="password" id="new-pw" placeholder="New password">
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="changePassword()">Update Password</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/sidebar.js"></script>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('sidebar-mount').innerHTML = renderSidebar('dashboard');
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+async function loadStats() {
+  const data = await apiFetch('/api/dashboard/stats');
+  if (!data) return;
+  document.getElementById('s-total').textContent   = data.totalVouchers;
+  document.getElementById('s-unused').textContent  = data.unused;
+  document.getElementById('s-sold').textContent    = data.sold;
+  document.getElementById('s-active').textContent  = data.active;
+  document.getElementById('s-revenue').textContent = fmtMoney(data.totalRevenue);
+  document.getElementById('s-week').textContent    = fmtMoney(data.revenueThisWeek);
+  document.getElementById('s-sales').textContent   = data.totalSalesCount;
+
+  // Package chart
+  const bp = data.byPackage;
+  const maxRev = Math.max(...Object.values(bp).map(v => v.revenue), 1);
+  const chart = document.getElementById('pkg-chart');
+  if (Object.keys(bp).length === 0) {
+    chart.innerHTML = '<p style="color:var(--muted);font-size:13px">No sales yet.</p>';
+    return;
+  }
+  chart.innerHTML = Object.entries(bp).sort((a,b) => b[1].revenue - a[1].revenue).map(([name, v]) => `
+    <div class="pkg-row">
+      <div class="pkg-name">${name}</div>
+      <div class="pkg-bar-wrap"><div class="pkg-bar" style="width:${(v.revenue/maxRev*100).toFixed(1)}%"></div></div>
+      <div class="pkg-amt">${fmtMoney(v.revenue)}</div>
+    </div>`).join('');
+}
+
+async function changePassword() {
+  const cur = document.getElementById('cur-pw').value;
+  const nw  = document.getElementById('new-pw').value;
+  if (!cur || !nw) return toast('Fill in both fields', 'error');
+  if (nw.length < 6) return toast('New password must be at least 6 characters', 'error');
+  const r = await apiFetch('/api/auth/change-password', {
+    method: 'POST', body: JSON.stringify({ currentPassword: cur, newPassword: nw })
+  });
+  if (r && r.ok) { toast('Password updated!', 'success'); document.getElementById('cur-pw').value=''; document.getElementById('new-pw').value=''; }
+  else toast(r?.error || 'Failed', 'error');
+}
+
+apiFetch('/api/auth/status').then(j => {
+  if (!j || !j.loggedIn) { window.location.href='/'; return; }
+  document.getElementById('user-badge').textContent = j.user.username;
+  loadStats();
+});
+</script>
+</body>
+</html>

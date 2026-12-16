@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Packages – WiFi Voucher Manager</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-mount"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Internet Packages</div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" onclick="openModal('add-modal')">+ Add Package</button>
+      </div>
+    </div>
+    <div class="page-body">
+      <div class="card">
+        <div class="table-wrap">
+          <table id="pkg-table">
+            <thead><tr>
+              <th>Name</th><th>Duration</th><th>Price</th><th>Data Limit</th><th>Description</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="pkg-body">
+              <tr><td colspan="7"><div class="empty-state"><p>Loading...</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Package Modal -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Package</div>
+      <button class="modal-close" onclick="closeModal('add-modal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Package Name</label>
+        <input id="a-name" placeholder="e.g. 1 Hour">
+      </div>
+      <div class="form-group">
+        <label>Price ($)</label>
+        <input id="a-price" type="number" step="0.01" min="0" placeholder="1.00">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Duration</label>
+        <input id="a-duration" type="number" min="1" placeholder="60">
+      </div>
+      <div class="form-group">
+        <label>Unit</label>
+        <select id="a-unit">
+          <option value="minutes">Minutes</option>
+          <option value="hours">Hours</option>
+          <option value="days">Days</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Data Limit (MB, leave blank for unlimited)</label>
+      <input id="a-data" type="number" min="0" placeholder="Unlimited">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <input id="a-desc" placeholder="Short description">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('add-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addPackage()">Add Package</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Package Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Edit Package</div>
+      <button class="modal-close" onclick="closeModal('edit-modal')">✕</button>
+    </div>
+    <input type="hidden" id="e-id">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Package Name</label>
+        <input id="e-name">
+      </div>
+      <div class="form-group">
+        <label>Price ($)</label>
+        <input id="e-price" type="number" step="0.01" min="0">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Duration (minutes)</label>
+        <input id="e-duration" type="number" min="1">
+      </div>
+      <div class="form-group">
+        <label>Unit</label>
+        <select id="e-unit">
+          <option value="minutes">Minutes</option>
+          <option value="hours">Hours</option>
+          <option value="days">Days</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Data Limit (MB)</label>
+      <input id="e-data" type="number" min="0" placeholder="Leave blank for unlimited">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <input id="e-desc">
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select id="e-active">
+        <option value="true">Active</option>
+        <option value="false">Inactive</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('edit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sidebar.js"></script>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('sidebar-mount').innerHTML = renderSidebar('packages');
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+let packages = [];
+
+async function loadPackages() {
+  packages = await apiFetch('/api/packages') || [];
+  const tbody = document.getElementById('pkg-body');
+  if (!packages.length) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>No packages yet. Add one!</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = packages.map(p => `
+    <tr>
+      <td><strong>${p.name}</strong></td>
+      <td>${durationLabel(p.duration)}</td>
+      <td><strong>${fmtMoney(p.price)}</strong></td>
+      <td>${p.dataLimit ? p.dataLimit + ' MB' : 'Unlimited'}</td>
+      <td>${p.description || '—'}</td>
+      <td><span class="badge ${p.active ? 'badge-active' : 'badge-expired'}">${p.active ? 'Active' : 'Inactive'}</span></td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editPackage('${p._id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePackage('${p._id}','${p.name}')">Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function addPackage() {
+  const name = document.getElementById('a-name').value.trim();
+  const price = document.getElementById('a-price').value;
+  const duration = document.getElementById('a-duration').value;
+  const unit = document.getElementById('a-unit').value;
+  const dataLimit = document.getElementById('a-data').value;
+  const description = document.getElementById('a-desc').value;
+  if (!name || !price || !duration) return toast('Name, price and duration are required', 'error');
+
+  // Convert to minutes
+  const mult = { minutes: 1, hours: 60, days: 1440 };
+  const mins = Number(duration) * (mult[unit] || 1);
+
+  const r = await apiFetch('/api/packages', {
+    method: 'POST', body: JSON.stringify({ name, price, duration: mins, unit: 'minutes', dataLimit, description })
+  });
+  if (r && r._id) { toast('Package added!', 'success'); closeModal('add-modal'); loadPackages(); }
+  else toast(r?.error || 'Failed', 'error');
+}
+
+function editPackage(id) {
+  const p = packages.find(x => x._id === id);
+  if (!p) return;
+  document.getElementById('e-id').value = id;
+  document.getElementById('e-name').value = p.name;
+  document.getElementById('e-price').value = p.price;
+  document.getElementById('e-duration').value = p.duration;
+  document.getElementById('e-unit').value = 'minutes';
+  document.getElementById('e-data').value = p.dataLimit || '';
+  document.getElementById('e-desc').value = p.description || '';
+  document.getElementById('e-active').value = p.active ? 'true' : 'false';
+  openModal('edit-modal');
+}
+
+async function saveEdit() {
+  const id = document.getElementById('e-id').value;
+  const r = await apiFetch(`/api/packages/${id}`, {
+    method: 'PUT', body: JSON.stringify({
+      name: document.getElementById('e-name').value,
+      price: document.getElementById('e-price').value,
+      duration: document.getElementById('e-duration').value,
+      unit: 'minutes',
+      dataLimit: document.getElementById('e-data').value || null,
+      description: document.getElementById('e-desc').value,
+      active: document.getElementById('e-active').value === 'true'
+    })
+  });
+  if (r && r.ok) { toast('Saved!', 'success'); closeModal('edit-modal'); loadPackages(); }
+  else toast(r?.error || 'Failed', 'error');
+}
+
+async function deletePackage(id, name) {
+  if (!confirm(`Delete package "${name}"? This cannot be undone.`)) return;
+  const r = await apiFetch(`/api/packages/${id}`, { method: 'DELETE' });
+  if (r && r.ok) { toast('Deleted', 'success'); loadPackages(); }
+  else toast(r?.error || 'Failed', 'error');
+}
+
+apiFetch('/api/auth/status').then(j => { if (!j || !j.loggedIn) window.location.href='/'; else loadPackages(); });
+</script>
+</body>
+</html>

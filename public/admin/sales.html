@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales History – WiFi Voucher Manager</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .summary-bar {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;
+    }
+    .sum-card {
+      background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px 20px; min-width: 160px; flex: 1;
+    }
+    .sum-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .sum-value { font-size: 24px; font-weight: 700; margin-top: 2px; }
+    .sum-card.green .sum-value { color: var(--success); }
+    .sum-card.blue  .sum-value { color: var(--primary); }
+
+    .pay-badge {
+      display: inline-flex; align-items: center; padding: 3px 9px;
+      border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: #f1f5f9; color: #475569;
+    }
+
+    @media print {
+      .sidebar, .topbar, .filter-bar, .summary-bar { display: none !important; }
+      .main-content { margin: 0 !important; }
+      .page-body { padding: 10px !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-mount"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Sales History</div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline" onclick="exportCSV()">⬇ Export CSV</button>
+        <button class="btn btn-outline" onclick="window.print()">🖨️ Print</button>
+        <div class="user-badge" id="user-badge">Admin</div>
+      </div>
+    </div>
+    <div class="page-body">
+
+      <!-- Summary Cards -->
+      <div class="summary-bar" id="summary-bar">
+        <div class="sum-card green"><div class="sum-label">Total Revenue</div><div class="sum-value" id="sum-total">—</div></div>
+        <div class="sum-card blue"><div class="sum-label">Total Sales</div><div class="sum-value" id="sum-count">—</div></div>
+        <div class="sum-card"><div class="sum-label">Avg. Sale</div><div class="sum-value" id="sum-avg">—</div></div>
+        <div class="sum-card"><div class="sum-label">Filtered Revenue</div><div class="sum-value" id="sum-filtered">—</div></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filter-bar">
+        <input type="date" id="f-from" onchange="applyFilters()" title="From date">
+        <input type="date" id="f-to" onchange="applyFilters()" title="To date">
+        <select id="f-method" onchange="applyFilters()">
+          <option value="">All Payment Methods</option>
+          <option value="cash">Cash</option>
+          <option value="gcash">GCash</option>
+          <option value="paymaya">PayMaya</option>
+          <option value="bank">Bank Transfer</option>
+          <option value="other">Other</option>
+        </select>
+        <input id="f-search" placeholder="Search code, name, package..." oninput="applyFilters()">
+        <div class="spacer"></div>
+        <span id="sale-count" style="font-size:13px;color:var(--muted)"></span>
+        <button class="btn btn-outline btn-sm" onclick="clearFilters()">Clear</button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>#</th>
+              <th>Voucher Code</th>
+              <th>Package</th>
+              <th>Amount</th>
+              <th>Payment</th>
+              <th>Customer</th>
+              <th>Sold By</th>
+              <th>Date &amp; Time</th>
+              <th>Notes</th>
+            </tr></thead>
+            <tbody id="sales-body">
+              <tr><td colspan="9"><div class="empty-state"><p>Loading...</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/js/sidebar.js"></script>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('sidebar-mount').innerHTML = renderSidebar('sales');
+
+let allSales = [], filteredSales = [];
+
+async function loadSales() {
+  allSales = await apiFetch('/api/sales') || [];
+  computeSummary(allSales);
+  applyFilters();
+}
+
+function computeSummary(list) {
+  const total = list.reduce((s, x) => s + (x.amount || 0), 0);
+  const avg = list.length ? total / list.length : 0;
+  document.getElementById('sum-total').textContent = fmtMoney(total);
+  document.getElementById('sum-count').textContent = list.length;
+  document.getElementById('sum-avg').textContent = fmtMoney(avg);
+}
+
+function applyFilters() {
+  const from    = document.getElementById('f-from').value;
+  const to      = document.getElementById('f-to').value;
+  const method  = document.getElementById('f-method').value;
+  const q       = document.getElementById('f-search').value.toLowerCase();
+
+  filteredSales = allSales.filter(s => {
+    const d = new Date(s.soldAt);
+    if (from && d < new Date(from)) return false;
+    if (to   && d > new Date(to + 'T23:59:59')) return false;
+    if (method && s.paymentMethod !== method) return false;
+    if (q && !(
+      (s.code || '').toLowerCase().includes(q) ||
+      (s.packageName || '').toLowerCase().includes(q) ||
+      (s.soldTo || '').toLowerCase().includes(q) ||
+      (s.soldBy || '').toLowerCase().includes(q) ||
+      (s.notes || '').toLowerCase().includes(q)
+    )) return false;
+    return true;
+  });
+
+  renderSales(filteredSales);
+  const fRev = filteredSales.reduce((s, x) => s + (x.amount || 0), 0);
+  document.getElementById('sum-filtered').textContent = fmtMoney(fRev);
+  document.getElementById('sale-count').textContent = `${filteredSales.length} record(s)`;
+}
+
+function clearFilters() {
+  document.getElementById('f-from').value = '';
+  document.getElementById('f-to').value = '';
+  document.getElementById('f-method').value = '';
+  document.getElementById('f-search').value = '';
+  applyFilters();
+}
+
+function renderSales(list) {
+  const tbody = document.getElementById('sales-body');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><p>No sales found.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map((s, i) => `
+    <tr>
+      <td style="color:var(--muted);font-size:12px">${list.length - i}</td>
+      <td class="code-cell">${s.code || '—'}</td>
+      <td>${s.packageName || '—'}</td>
+      <td><strong style="color:var(--success)">${fmtMoney(s.amount)}</strong></td>
+      <td><span class="pay-badge">${(s.paymentMethod || 'cash').toUpperCase()}</span></td>
+      <td>${s.soldTo || '—'}</td>
+      <td style="font-size:12px;color:var(--muted)">${s.soldBy || '—'}</td>
+      <td style="white-space:nowrap">${fmtDate(s.soldAt)}</td>
+      <td style="font-size:12px;color:var(--muted)">${s.notes || ''}</td>
+    </tr>`).join('');
+}
+
+function exportCSV() {
+  const rows = [
+    ['#', 'Code', 'Package', 'Amount', 'Payment Method', 'Customer', 'Sold By', 'Date', 'Notes'],
+    ...filteredSales.map((s, i) => [
+      filteredSales.length - i,
+      s.code || '',
+      s.packageName || '',
+      (s.amount || 0).toFixed(2),
+      s.paymentMethod || '',
+      s.soldTo || '',
+      s.soldBy || '',
+      s.soldAt ? new Date(s.soldAt).toLocaleString() : '',
+      s.notes || ''
+    ])
+  ];
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sales-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+apiFetch('/api/auth/status').then(j => {
+  if (!j || !j.loggedIn) { window.location.href = '/'; return; }
+  document.getElementById('user-badge').textContent = j.user.username;
+  loadSales();
+});
+</script>
+</body>
+</html>

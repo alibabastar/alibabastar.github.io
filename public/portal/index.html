@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WiFi Portal – Redeem Voucher</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .portal-steps { display: flex; flex-direction: column; gap: 0; }
+
+    /* Step views */
+    .step { display: none; }
+    .step.active { display: block; }
+
+    /* Code input auto-formatting */
+    .code-input-wrap { position: relative; }
+    .code-input-wrap input {
+      font-family: 'Courier New', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      padding: 16px;
+    }
+    .code-input-wrap input:focus { border-color: var(--primary); }
+
+    /* Success screen */
+    .success-icon { font-size: 64px; text-align: center; margin-bottom: 8px; }
+    .time-display {
+      font-size: 48px; font-weight: 800; color: var(--primary);
+      text-align: center; margin: 12px 0; letter-spacing: .02em;
+      font-family: 'Courier New', monospace;
+    }
+    .time-display.warning { color: var(--warning); }
+    .time-display.danger  { color: var(--danger); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.5; } }
+
+    .pkg-info-box {
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      border: 1px solid #bfdbfe; border-radius: 10px;
+      padding: 16px; text-align: center; margin: 16px 0;
+    }
+    .pkg-info-box .pkg-name { font-size: 18px; font-weight: 700; color: var(--primary); }
+    .pkg-info-box .pkg-detail { font-size: 13px; color: #3b82f6; margin-top: 4px; }
+
+    .already-active-box {
+      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px;
+      padding: 16px; text-align: center; margin: 16px 0;
+    }
+    .already-active-box p { color: var(--success); font-weight: 600; }
+
+    .portal-btn {
+      width: 100%; padding: 14px; font-size: 16px; font-weight: 700;
+      border-radius: 10px; border: none; cursor: pointer;
+      transition: transform .1s, background .15s;
+    }
+    .portal-btn:active { transform: scale(.98); }
+    .portal-btn-primary { background: var(--primary); color: #fff; }
+    .portal-btn-primary:hover { background: var(--primary-dark); }
+    .portal-btn-outline {
+      background: transparent; border: 2px solid var(--border);
+      color: var(--text); margin-top: 10px;
+    }
+    .portal-btn-outline:hover { background: var(--bg); }
+
+    .portal-error {
+      background: #fef2f2; color: var(--danger); border: 1px solid #fecaca;
+      padding: 12px 16px; border-radius: 8px; font-size: 14px;
+      margin-bottom: 14px; display: none;
+    }
+
+    .info-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .label { color: var(--muted); }
+    .info-row .value { font-weight: 600; }
+
+    .progress-ring-wrap {
+      display: flex; justify-content: center; margin: 8px 0 16px;
+    }
+    .progress-ring { transform: rotate(-90deg); }
+    .progress-ring-bg { fill: none; stroke: var(--border); stroke-width: 6; }
+    .progress-ring-fill {
+      fill: none; stroke: var(--primary); stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .9s linear, stroke .5s;
+    }
+    .progress-ring-fill.warning { stroke: var(--warning); }
+    .progress-ring-fill.danger  { stroke: var(--danger); }
+
+    .expiry-label { font-size: 12px; color: var(--muted); text-align: center; margin-top: -8px; }
+
+    /* Loading spinner */
+    .spinner {
+      border: 3px solid var(--border); border-top-color: var(--primary);
+      border-radius: 50%; width: 28px; height: 28px; animation: spin .7s linear infinite;
+      margin: 20px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 480px) {
+      .portal-box { padding: 28px 20px; }
+      .time-display { font-size: 38px; }
+    }
+  </style>
+</head>
+<body>
+<div class="portal-page">
+  <div class="portal-box">
+
+    <!-- Logo -->
+    <div class="portal-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
+      </svg>
+      <h1>WiFi Portal</h1>
+      <p>Enter your voucher code to connect</p>
+    </div>
+
+    <!-- Step 1: Enter Code -->
+    <div class="step active" id="step-enter">
+      <div class="portal-error" id="enter-error"></div>
+      <div class="form-group code-input-wrap">
+        <input
+          id="voucher-code"
+          class="portal-code-input"
+          type="text"
+          placeholder="XXXX-XXXX-XXXX-XXXX"
+          maxlength="22"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          oninput="formatCode(this)"
+          onkeydown="if(event.key==='Enter') redeemCode()"
+        >
+      </div>
+      <button class="portal-btn portal-btn-primary" onclick="redeemCode()" id="redeem-btn">
+        Connect to WiFi
+      </button>
+      <div style="text-align:center;margin-top:20px;font-size:13px;color:var(--muted)">
+        Purchase vouchers from the counter.
+      </div>
+    </div>
+
+    <!-- Step 2: Loading -->
+    <div class="step" id="step-loading">
+      <div class="spinner"></div>
+      <p style="text-align:center;color:var(--muted);font-size:14px">Activating your voucher...</p>
+    </div>
+
+    <!-- Step 3: Active Session -->
+    <div class="step" id="step-active">
+      <div class="success-icon" id="active-icon">✅</div>
+      <h3 style="text-align:center;font-size:18px;font-weight:700;margin-bottom:4px" id="active-title">You're Connected!</h3>
+      <p style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:16px" id="active-subtitle">Your session is active</p>
+
+      <div class="pkg-info-box" id="pkg-info-box">
+        <div class="pkg-name" id="pkg-name">Package</div>
+        <div class="pkg-detail" id="pkg-detail"></div>
+      </div>
+
+      <div class="progress-ring-wrap">
+        <svg class="progress-ring" width="120" height="120" viewBox="0 0 120 120">
+          <circle class="progress-ring-bg" cx="60" cy="60" r="52"/>
+          <circle class="progress-ring-fill" id="ring-fill" cx="60" cy="60" r="52"
+            stroke-dasharray="326.73" stroke-dashoffset="0"/>
+        </svg>
+      </div>
+
+      <div class="time-display" id="time-display">--:--:--</div>
+      <p class="expiry-label" id="expiry-label">Time remaining</p>
+
+      <div style="margin:16px 0">
+        <div class="info-row">
+          <span class="label">Status</span>
+          <span class="value" style="color:var(--success)">● Active</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Package</span>
+          <span class="value" id="info-pkg">—</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Expires At</span>
+          <span class="value" id="info-expires">—</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Voucher Code</span>
+          <span class="value" style="font-family:monospace;font-size:12px" id="info-code">—</span>
+        </div>
+      </div>
+
+      <button class="portal-btn portal-btn-outline" onclick="goBack()">Use Another Voucher</button>
+    </div>
+
+    <!-- Step 4: Already Active -->
+    <div class="step" id="step-already">
+      <div style="text-align:center;margin-bottom:16px">
+        <div style="font-size:48px">📶</div>
+        <h3 style="font-size:18px;font-weight:700;margin-bottom:4px">Session Already Active</h3>
+        <p style="color:var(--muted);font-size:13px">This voucher is already in use.</p>
+      </div>
+      <div class="already-active-box">
+        <p id="already-pkg">—</p>
+        <div style="font-size:12px;color:var(--success);margin-top:4px" id="already-expires"></div>
+      </div>
+      <button class="portal-btn portal-btn-outline" onclick="goBack()">Use Another Voucher</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ── Code formatting ──────────────────────────────────────────────────────────
+  function formatCode(input) {
+    let val = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16);
+    let formatted = '';
+    for (let i = 0; i < val.length; i++) {
+      if (i > 0 && i % 4 === 0) formatted += '-';
+      formatted += val[i];
+    }
+    input.value = formatted;
+  }
+
+  // ── Step navigation ──────────────────────────────────────────────────────────
+  function showStep(id) {
+    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function goBack() {
+    clearInterval(countdownTimer);
+    document.getElementById('voucher-code').value = '';
+    document.getElementById('enter-error').style.display = 'none';
+    showStep('step-enter');
+    document.getElementById('voucher-code').focus();
+  }
+
+  // ── Redeem ───────────────────────────────────────────────────────────────────
+  let countdownTimer = null;
+  let sessionExpiresAt = null;
+  let sessionStartedAt = null;
+  let sessionDurationMs = null;
+
+  async function redeemCode() {
+    const rawCode = document.getElementById('voucher-code').value.trim();
+    if (!rawCode || rawCode.replace(/-/g,'').length < 8) {
+      showError('Please enter a valid voucher code.');
+      return;
+    }
+
+    showStep('step-loading');
+
+    try {
+      const r = await fetch('/api/portal/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: rawCode })
+      });
+      const data = await r.json();
+
+      if (!r.ok) {
+        showStep('step-enter');
+        showError(data.error || 'Invalid voucher. Please try again.');
+        return;
+      }
+
+      if (data.alreadyActive) {
+        document.getElementById('already-pkg').textContent = data.packageName || 'WiFi Package';
+        document.getElementById('already-expires').textContent =
+          data.expiresAt ? 'Expires: ' + new Date(data.expiresAt).toLocaleString() : '';
+        showStep('step-already');
+        return;
+      }
+
+      // New activation
+      sessionExpiresAt  = new Date(data.expiresAt);
+      sessionDurationMs = data.duration ? data.duration * 60 * 1000 : null;
+      sessionStartedAt  = Date.now();
+
+      document.getElementById('pkg-name').textContent  = data.packageName || 'WiFi Package';
+      document.getElementById('info-pkg').textContent  = data.packageName || '—';
+      document.getElementById('info-code').textContent = rawCode;
+      document.getElementById('info-expires').textContent = sessionExpiresAt.toLocaleString();
+
+      if (data.duration) {
+        document.getElementById('pkg-detail').textContent = formatDuration(data.duration) + ' of access';
+      }
+
+      document.getElementById('active-title').textContent   = "You're Connected!";
+      document.getElementById('active-subtitle').textContent = 'Session started — enjoy browsing!';
+
+      showStep('step-active');
+      startCountdown();
+
+    } catch (e) {
+      showStep('step-enter');
+      showError('Network error. Please check your connection and try again.');
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('enter-error');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  // ── Countdown timer ───────────────────────────────────────────────────────────
+  const RING_CIRCUMFERENCE = 326.73;
+
+  function startCountdown() {
+    clearInterval(countdownTimer);
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
+
+  function tick() {
+    const now = Date.now();
+    const remaining = sessionExpiresAt - now;
+
+    if (remaining <= 0) {
+      clearInterval(countdownTimer);
+      document.getElementById('time-display').textContent = '00:00:00';
+      document.getElementById('active-title').textContent = 'Session Expired';
+      document.getElementById('active-subtitle').textContent = 'Please purchase a new voucher.';
+      document.getElementById('active-icon').textContent = '⏰';
+      document.getElementById('ring-fill').style.strokeDashoffset = RING_CIRCUMFERENCE;
+      return;
+    }
+
+    const hours   = Math.floor(remaining / 3600000);
+    const minutes = Math.floor((remaining % 3600000) / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+
+    const timeStr = hours > 0
+      ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+      : `${pad(minutes)}:${pad(seconds)}`;
+
+    const display = document.getElementById('time-display');
+    display.textContent = timeStr;
+
+    // Ring progress
+    const totalMs = sessionDurationMs || (sessionExpiresAt - sessionStartedAt);
+    const fraction = Math.max(0, Math.min(1, remaining / totalMs));
+    const offset = RING_CIRCUMFERENCE * (1 - fraction);
+    const fill = document.getElementById('ring-fill');
+    fill.style.strokeDashoffset = offset;
+
+    // Color transitions
+    display.className = 'time-display';
+    fill.className = 'progress-ring-fill';
+    if (fraction < 0.1) {
+      display.classList.add('danger');
+      fill.classList.add('danger');
+    } else if (fraction < 0.25) {
+      display.classList.add('warning');
+      fill.classList.add('warning');
+    }
+
+    document.getElementById('expiry-label').textContent =
+      'Expires ' + sessionExpiresAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function formatDuration(minutes) {
+    if (minutes < 60) return minutes + ' minute' + (minutes !== 1 ? 's' : '');
+    if (minutes < 1440) return (minutes / 60) + ' hour' + (minutes / 60 !== 1 ? 's' : '');
+    if (minutes < 10080) return (minutes / 1440) + ' day' + (minutes / 1440 !== 1 ? 's' : '');
+    return ((minutes / 10080).toFixed(1)) + ' weeks';
+  }
+
+  // ── Auto-focus ───────────────────────────────────────────────────────────────
+  window.addEventListener('load', () => {
+    document.getElementById('voucher-code').focus();
+
+    // Pre-fill code from URL param e.g. /portal?code=XXXX-XXXX-XXXX-XXXX
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    if (code) {
+      const input = document.getElementById('voucher-code');
+      input.value = code.toUpperCase();
+      formatCode(input);
+    }
+  });
+</script>
+</body>
+</html>

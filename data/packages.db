@@ -1,0 +1,4 @@
+{"name":"1 Hour","duration":60,"unit":"minutes","price":1,"dataLimit":null,"description":"Unlimited data for 1 hour","active":true,"createdAt":{"$$date":1797380634314},"_id":"Pf9AU6t9WuH1Pihz"}
+{"name":"3 Hours","duration":180,"unit":"minutes","price":2,"dataLimit":null,"description":"Unlimited data for 3 hours","active":true,"createdAt":{"$$date":1797380634314},"_id":"7e5oysKeqTUhTkYh"}
+{"name":"1 Day","duration":1440,"unit":"minutes","price":5,"dataLimit":null,"description":"Unlimited data for 24 hours","active":true,"createdAt":{"$$date":1797380634314},"_id":"cjeUfu01ObFBXUeY"}
+{"name":"1 Week","duration":10080,"unit":"minutes","price":20,"dataLimit":null,"description":"Unlimited data for 7 days","active":true,"createdAt":{"$$date":1797380634314},"_id":"cpyYI5Tv9KmCug7k"}

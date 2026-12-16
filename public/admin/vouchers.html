@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vouchers – WiFi Voucher Manager</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <div id="sidebar-mount"></div>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Vouchers</div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline" onclick="openModal('sell-modal')" id="sell-btn" disabled>Mark Sold (<span id="sel-count">0</span>)</button>
+        <button class="btn btn-outline" onclick="printSelected()" id="print-btn" disabled>🖨️ Print</button>
+        <button class="btn btn-primary" onclick="openModal('gen-modal')">+ Generate</button>
+      </div>
+    </div>
+    <div class="page-body">
+      <!-- Filters -->
+      <div class="filter-bar">
+        <select id="filter-status" onchange="loadVouchers()">
+          <option value="">All Statuses</option>
+          <option value="unused">Unused</option>
+          <option value="sold">Sold</option>
+          <option value="active">Active</option>
+          <option value="expired">Expired</option>
+        </select>
+        <select id="filter-pkg" onchange="loadVouchers()">
+          <option value="">All Packages</option>
+        </select>
+        <input id="filter-search" placeholder="Search code or note..." oninput="filterTable()">
+        <div class="spacer"></div>
+        <span id="voucher-count" style="font-size:13px;color:var(--muted)"></span>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th style="width:36px"><input type="checkbox" id="check-all" onchange="toggleAll(this.checked)"></th>
+              <th>Code</th><th>Package</th><th>Price</th><th>Status</th>
+              <th>Created</th><th>Sold At</th><th>Expires</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="voucher-body">
+              <tr><td colspan="9"><div class="empty-state"><p>Loading...</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Generate Modal -->
+<div class="modal-overlay" id="gen-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Generate Vouchers</div>
+      <button class="modal-close" onclick="closeModal('gen-modal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Package</label>
+      <select id="g-pkg"></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Quantity (max 500)</label>
+        <input id="g-qty" type="number" min="1" max="500" value="10">
+      </div>
+      <div class="form-group">
+        <label>Code Prefix (optional)</label>
+        <input id="g-prefix" placeholder="e.g. VIP" maxlength="3">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Batch Note (optional)</label>
+      <input id="g-note" placeholder="e.g. Batch #1">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('gen-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="generateVouchers()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sell Modal -->
+<div class="modal-overlay" id="sell-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Mark as Sold</div>
+      <button class="modal-close" onclick="closeModal('sell-modal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Customer Name (optional)</label>
+      <input id="s-name" placeholder="Walk-in customer">
+    </div>
+    <div class="form-group">
+      <label>Payment Method</label>
+      <select id="s-payment">
+        <option value="cash">Cash</option>
+        <option value="gcash">GCash</option>
+        <option value="paymaya">PayMaya</option>
+        <option value="bank">Bank Transfer</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div id="sell-summary" style="background:var(--bg);border-radius:8px;padding:12px;margin-bottom:12px;font-size:13px"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('sell-modal')">Cancel</button>
+      <button class="btn btn-success" onclick="bulkSell()">Confirm Sale</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print Modal -->
+<div class="modal-overlay" id="print-modal">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <div class="modal-title">Print Vouchers</div>
+      <button class="modal-close" onclick="closeModal('print-modal')">✕</button>
+    </div>
+    <div id="print-area"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('print-modal')">Close</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Print</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sidebar.js"></script>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('sidebar-mount').innerHTML = renderSidebar('vouchers');
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+let vouchers = [], selectedIds = new Set(), allPackages = [];
+
+async function loadPackages() {
+  allPackages = await apiFetch('/api/packages') || [];
+  const sel = document.getElementById('filter-pkg');
+  sel.innerHTML = '<option value="">All Packages</option>' +
+    allPackages.map(p => `<option value="${p._id}">${p.name}</option>`).join('');
+  const gSel = document.getElementById('g-pkg');
+  gSel.innerHTML = allPackages.map(p => `<option value="${p._id}">${p.name} – ${fmtMoney(p.price)}</option>`).join('');
+}
+
+async function loadVouchers() {
+  selectedIds.clear(); updateSelectionUI();
+  const status = document.getElementById('filter-status').value;
+  const pkgId  = document.getElementById('filter-pkg').value;
+  let url = '/api/vouchers?';
+  if (status) url += `status=${status}&`;
+  if (pkgId)  url += `packageId=${pkgId}&`;
+  vouchers = await apiFetch(url) || [];
+  renderVouchers(vouchers);
+}
+
+function renderVouchers(list) {
+  const tbody = document.getElementById('voucher-body');
+  document.getElementById('voucher-count').textContent = `${list.length} voucher(s)`;
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><p>No vouchers found.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(v => `
+    <tr id="row-${v._id}">
+      <td><input type="checkbox" class="row-cb" data-id="${v._id}" onchange="toggleRow('${v._id}',this.checked)" ${selectedIds.has(v._id)?'checked':''}></td>
+      <td class="code-cell">${v.code}</td>
+      <td>${v.packageName || '—'}</td>
+      <td>${fmtMoney(v.packagePrice)}</td>
+      <td>${statusBadge(v.status)}</td>
+      <td>${fmtDate(v.createdAt)}</td>
+      <td>${v.soldAt ? fmtDate(v.soldAt) : '—'}</td>
+      <td>${v.expiresAt ? fmtDate(v.expiresAt) : '—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="printOne('${v._id}')">🖨️</button>
+        ${v.status === 'unused' ? `<button class="btn btn-success btn-sm" onclick="quickSell('${v._id}')">Sell</button>` : ''}
+        ${v.status !== 'active' ? `<button class="btn btn-danger btn-sm" onclick="deleteVoucher('${v._id}')">Del</button>` : ''}
+      </td>
+    </tr>`).join('');
+}
+
+function filterTable() {
+  const q = document.getElementById('filter-search').value.toLowerCase();
+  const filtered = q ? vouchers.filter(v =>
+    v.code.toLowerCase().includes(q) || (v.batchNote || '').toLowerCase().includes(q)
+  ) : vouchers;
+  renderVouchers(filtered);
+}
+
+function toggleAll(checked) {
+  document.querySelectorAll('.row-cb').forEach(cb => {
+    cb.checked = checked;
+    toggleRow(cb.dataset.id, checked);
+  });
+}
+
+function toggleRow(id, checked) {
+  if (checked) selectedIds.add(id); else selectedIds.delete(id);
+  updateSelectionUI();
+}
+
+function updateSelectionUI() {
+  const n = selectedIds.size;
+  document.getElementById('sel-count').textContent = n;
+  document.getElementById('sell-btn').disabled  = n === 0;
+  document.getElementById('print-btn').disabled = n === 0;
+}
+
+async function generateVouchers() {
+  const pkg = document.getElementById('g-pkg').value;
+  const qty = document.getElementById('g-qty').value;
+  const prefix = document.getElementById('g-prefix').value;
+  const note = document.getElementById('g-note').value;
+  if (!pkg || !qty) return toast('Select package and quantity', 'error');
+  const r = await apiFetch('/api/vouchers/generate', {
+    method: 'POST', body: JSON.stringify({ packageId: pkg, quantity: qty, prefix, batchNote: note })
+  });
+  if (r && r.generated) {
+    toast(`${r.generated} vouchers generated!`, 'success');
+    closeModal('gen-modal');
+    loadVouchers();
+  } else toast(r?.error || 'Failed', 'error');
+}
+
+function openSellModal() {
+  const unused = [...selectedIds].filter(id => {
+    const v = vouchers.find(x => x._id === id);
+    return v && v.status === 'unused';
+  });
+  if (!unused.length) return toast('No unused vouchers selected', 'error');
+  const total = unused.reduce((s, id) => {
+    const v = vouchers.find(x => x._id === id);
+    return s + (v ? v.packagePrice : 0);
+  }, 0);
+  document.getElementById('sell-summary').innerHTML =
+    `<strong>${unused.length}</strong> voucher(s) selected &nbsp;|&nbsp; Total: <strong>${fmtMoney(total)}</strong>`;
+  openModal('sell-modal');
+}
+
+document.getElementById('sell-btn').addEventListener('click', openSellModal);
+
+async function quickSell(id) {
+  selectedIds.clear();
+  selectedIds.add(id);
+  updateSelectionUI();
+  openSellModal();
+}
+
+async function bulkSell() {
+  const ids = [...selectedIds].filter(id => {
+    const v = vouchers.find(x => x._id === id);
+    return v && v.status === 'unused';
+  });
+  const r = await apiFetch('/api/vouchers/bulk-sell', {
+    method: 'POST', body: JSON.stringify({
+      voucherIds: ids,
+      paymentMethod: document.getElementById('s-payment').value,
+      soldTo: document.getElementById('s-name').value
+    })
+  });
+  if (r && r.ok) {
+    toast(`${r.count} voucher(s) marked as sold!`, 'success');
+    closeModal('sell-modal');
+    selectedIds.clear();
+    loadVouchers();
+  } else toast(r?.error || 'Failed', 'error');
+}
+
+async function deleteVoucher(id) {
+  if (!confirm('Delete this voucher?')) return;
+  const r = await apiFetch(`/api/vouchers/${id}`, { method: 'DELETE' });
+  if (r && r.ok) { toast('Deleted', 'success'); loadVouchers(); }
+  else toast(r?.error || 'Failed', 'error');
+}
+
+function printOne(id) {
+  const v = vouchers.find(x => x._id === id);
+  if (!v) return;
+  renderPrintArea([v]);
+  openModal('print-modal');
+}
+
+function printSelected() {
+  const selected = vouchers.filter(v => selectedIds.has(v._id));
+  if (!selected.length) return toast('No vouchers selected', 'error');
+  renderPrintArea(selected);
+  openModal('print-modal');
+}
+
+function renderPrintArea(list) {
+  document.getElementById('print-area').innerHTML = list.map(v => `
+    <div class="print-voucher">
+      <div>
+        <div class="pv-pkg">${v.packageName} &nbsp;|&nbsp; ${v.batchNote || 'WiFi Voucher'}</div>
+        <div class="pv-code">${v.code}</div>
+        <div class="pv-pkg" style="margin-top:4px">Status: ${v.status} &nbsp;|&nbsp; Created: ${new Date(v.createdAt).toLocaleDateString()}</div>
+      </div>
+      <div class="pv-price">${fmtMoney(v.packagePrice)}</div>
+    </div>`).join('');
+}
+
+apiFetch('/api/auth/status').then(j => {
+  if (!j || !j.loggedIn) { window.location.href='/'; return; }
+  loadPackages().then(loadVouchers);
+});
+</script>
+</body>
+</html>
