@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Voucher Login</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 50%,#1d4ed8 100%);display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',system-ui,sans-serif;padding:20px}
+.card{background:#fff;border-radius:20px;padding:40px 36px;width:420px;max-width:100%;box-shadow:0 24px 80px rgba(0,0,0,.4);text-align:center}
+.wifi-icon{font-size:64px;margin-bottom:16px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+h1{font-size:26px;font-weight:800;color:#1e293b;margin-bottom:6px}
+.subtitle{color:#64748b;font-size:15px;margin-bottom:32px}
+.biz-name{font-size:13px;color:#2563eb;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.input-group{position:relative;margin-bottom:20px}
+input{width:100%;padding:16px 20px;border:2px solid #e2e8f0;border-radius:12px;font-size:18px;font-family:monospace;letter-spacing:4px;text-transform:uppercase;text-align:center;transition:all .2s;color:#1e293b}
+input::placeholder{font-size:14px;letter-spacing:normal;font-family:'Segoe UI',sans-serif;color:#94a3b8}
+input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 4px rgba(37,99,235,.1)}
+.btn{width:100%;padding:16px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.5px}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(37,99,235,.4)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+#result{margin-top:24px;border-radius:12px;padding:20px;display:none;text-align:left}
+#result.success{background:#f0fdf4;border:2px solid #86efac}
+#result.error{background:#fef2f2;border:2px solid #fca5a5}
+#result h3{font-size:17px;font-weight:700;margin-bottom:12px}
+#result.success h3{color:#15803d}
+#result.error h3{color:#dc2626}
+.detail-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06);font-size:14px}
+.detail-row:last-child{border-bottom:none}
+.detail-row .label{color:#64748b}
+.detail-row .value{font-weight:600;color:#1e293b}
+.countdown{font-size:28px;font-weight:800;color:#2563eb;text-align:center;margin-top:12px;font-variant-numeric:tabular-nums}
+.packages{margin-top:28px;border-top:2px dashed #e2e8f0;padding-top:24px}
+.packages h3{font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;margin-bottom:14px}
+.pkg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pkg-card{border:2px solid #e2e8f0;border-radius:10px;padding:12px;cursor:pointer;transition:all .2s;text-align:center}
+.pkg-card:hover{border-color:#2563eb;background:#eff6ff}
+.pkg-card .pkg-name{font-size:14px;font-weight:700;color:#1e293b}
+.pkg-card .pkg-dur{font-size:12px;color:#64748b;margin-top:2px}
+.pkg-card .pkg-price{font-size:18px;font-weight:800;color:#2563eb;margin-top:4px}
+.pkg-card .pkg-speed{font-size:11px;color:#94a3b8}
+footer{margin-top:28px;font-size:12px;color:#94a3b8}
+footer a{color:#2563eb;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="biz-name" id="biz-name">WiFi HotSpot</div>
+  <div class="wifi-icon">📶</div>
+  <h1>Connect to WiFi</h1>
+  <p class="subtitle">Enter your voucher code to get internet access</p>
+
+  <div class="input-group">
+    <input type="text" id="voucher-input" placeholder="Enter voucher code" maxlength="14" oninput="formatCode(this)" onkeyup="if(event.key==='Enter')redeem()">
+  </div>
+  <button class="btn" id="redeem-btn" onclick="redeem()">Connect Now</button>
+
+  <div id="result"></div>
+
+  <div class="packages" id="packages-section">
+    <h3>Available Plans</h3>
+    <div class="pkg-grid" id="pkg-grid"></div>
+  </div>
+
+  <footer>
+    <a href="/admin">Admin Panel</a>
+  </footer>
+</div>
+
+<script>
+let countdownTimer = null;
+
+async function loadBizInfo() {
+  try {
+    const r = await fetch('/api/settings');
+    // We only have public settings via admin token so just load packages
+  } catch(e) {}
+}
+
+async function loadPackages() {
+  try {
+    const pkgs = await fetch('/api/packages').then(r=>r.json());
+    const grid = document.getElementById('pkg-grid');
+    if (!pkgs.length) { document.getElementById('packages-section').style.display='none'; return; }
+    grid.innerHTML = pkgs.map(p=>`
+      <div class="pkg-card">
+        <div class="pkg-name">${p.name}</div>
+        <div class="pkg-dur">${fmtDur(p.duration)}</div>
+        <div class="pkg-price">$${Number(p.price).toFixed(2)}</div>
+        <div class="pkg-speed">${p.speed}</div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+function formatCode(input) {
+  let v = input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  let formatted = '';
+  for (let i=0; i<v.length; i++) {
+    if (i>0 && i%4===0 && i<12) formatted += '-';
+    formatted += v[i];
+  }
+  input.value = formatted;
+}
+
+async function redeem() {
+  const code = document.getElementById('voucher-input').value.trim();
+  if (!code) { showResult('error','Enter a voucher code','Please enter your voucher code to continue.'); return; }
+
+  const btn = document.getElementById('redeem-btn');
+  btn.disabled = true; btn.textContent = 'Connecting...';
+
+  try {
+    const r = await fetch('/api/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code, deviceId: getDeviceId()})});
+    const data = await r.json();
+    if (r.ok) {
+      showSuccess(data);
+    } else {
+      showResult('error','Connection Failed', data.error || 'Unknown error');
+    }
+  } catch(e) {
+    showResult('error','Error','Could not connect. Please try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Connect Now';
+  }
+}
+
+function showSuccess(data) {
+  if (countdownTimer) clearInterval(countdownTimer);
+  const result = document.getElementById('result');
+  result.className = 'success';
+  result.style.display = 'block';
+
+  const expiresAt = data.expiresAt;
+  function update() {
+    const rem = Math.max(0, expiresAt - Date.now());
+    const h = Math.floor(rem/3600000);
+    const m = Math.floor((rem%3600000)/60000);
+    const s = Math.floor((rem%60000)/1000);
+    const cd = document.getElementById('cd');
+    if (cd) cd.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    if (rem <= 0 && countdownTimer) { clearInterval(countdownTimer); }
+  }
+
+  result.innerHTML = `
+    <h3>✅ Connected!</h3>
+    <div class="detail-row"><span class="label">Package</span><span class="value">${data.packageName}</span></div>
+    <div class="detail-row"><span class="label">Duration</span><span class="value">${fmtDur(data.duration)}</span></div>
+    <div class="detail-row"><span class="label">Speed</span><span class="value">${data.speed}</span></div>
+    <div class="detail-row"><span class="label">Expires</span><span class="value">${new Date(data.expiresAt).toLocaleString()}</span></div>
+    <div class="countdown" id="cd">--:--:--</div>
+    <p style="text-align:center;font-size:12px;color:#64748b;margin-top:8px">Time remaining</p>`;
+
+  update();
+  countdownTimer = setInterval(update, 1000);
+  document.getElementById('packages-section').style.display = 'none';
+}
+
+function showResult(type, title, msg) {
+  const result = document.getElementById('result');
+  result.className = type;
+  result.style.display = 'block';
+  result.innerHTML = `<h3>${type==='error'?'❌':'✅'} ${title}</h3><p style="font-size:14px;color:#64748b;margin-top:8px">${msg}</p>`;
+}
+
+function fmtDur(min) {
+  if (min < 60) return min+' minutes';
+  if (min < 1440) return (min/60)+' hour'+(min/60!==1?'s':'');
+  if (min < 10080) return (min/1440)+' day'+(min/1440!==1?'s':'');
+  return (min/10080)+' week'+(min/10080!==1?'s':'');
+}
+
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function getDeviceId() {
+  let id = localStorage.getItem('device_id');
+  if (!id) { id = 'dev_'+Math.random().toString(36).slice(2,10); localStorage.setItem('device_id',id); }
+  return id;
+}
+
+loadPackages();
+</script>
+</body>
+</html>
