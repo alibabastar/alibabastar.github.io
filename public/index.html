@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Voucher — Connect</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --primary: #2563eb; --success: #16a34a; --danger: #dc2626; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: linear-gradient(135deg, #1e293b 0%, #2563eb 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.card {
+  background: white;
+  border-radius: 20px;
+  padding: 48px 40px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  text-align: center;
+}
+.icon { font-size: 56px; margin-bottom: 12px; }
+h1 { font-size: 26px; font-weight: 800; color: #1e293b; margin-bottom: 6px; }
+.subtitle { color: #64748b; font-size: 15px; margin-bottom: 32px; }
+.form-group { margin-bottom: 20px; text-align: left; }
+label { display: block; font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 6px; }
+input[type=text] {
+  width: 100%; padding: 14px 20px; border: 2px solid #e2e8f0;
+  border-radius: 10px; font-size: 20px; font-weight: 700; letter-spacing: 2px;
+  text-transform: uppercase; text-align: center; color: #1e293b;
+  transition: border-color 0.2s;
+}
+input[type=text]:focus { outline: none; border-color: var(--primary); }
+input[type=text]::placeholder { letter-spacing: 1px; font-weight: 400; font-size: 15px; text-transform: none; }
+.btn {
+  display: block; width: 100%; padding: 14px; border: none; border-radius: 10px;
+  font-size: 16px; font-weight: 700; cursor: pointer; background: var(--primary);
+  color: white; transition: all 0.2s;
+}
+.btn:hover { background: #1d4ed8; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.result { margin-top: 24px; padding: 20px; border-radius: 12px; display: none; }
+.result.success { background: #dcfce7; border: 2px solid #bbf7d0; }
+.result.error { background: #fee2e2; border: 2px solid #fecaca; }
+.result.show { display: block; }
+.result-icon { font-size: 36px; margin-bottom: 10px; }
+.result-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.result-title.success-text { color: var(--success); }
+.result-title.error-text { color: var(--danger); }
+.result-detail { font-size: 14px; color: #475569; line-height: 1.6; }
+.detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,0.06); }
+.detail-row:last-child { border: none; }
+.detail-label { font-weight: 600; color: #1e293b; }
+.detail-value { color: #475569; }
+.admin-link { margin-top: 32px; }
+.admin-link a { color: #94a3b8; font-size: 12px; text-decoration: none; }
+.admin-link a:hover { color: var(--primary); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon">📡</div>
+  <h1>WiFi Hotspot</h1>
+  <p class="subtitle">Enter your voucher code to connect</p>
+
+  <div class="form-group">
+    <label>Voucher Code</label>
+    <input type="text" id="codeInput" placeholder="XXXX-XXXX" maxlength="9" autocomplete="off">
+  </div>
+  <button class="btn" id="connectBtn" onclick="activate()">🔗 Activate &amp; Connect</button>
+
+  <div class="result" id="result">
+    <div class="result-icon" id="resultIcon"></div>
+    <div class="result-title" id="resultTitle"></div>
+    <div class="result-detail" id="resultDetail"></div>
+  </div>
+
+  <div class="admin-link">
+    <a href="/admin.html">Admin Panel</a>
+  </div>
+</div>
+
+<script>
+const input = document.getElementById('codeInput');
+const btn = document.getElementById('connectBtn');
+
+input.addEventListener('input', e => {
+  let v = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (v.length > 4) v = v.slice(0,4) + '-' + v.slice(4,8);
+  e.target.value = v;
+});
+
+input.addEventListener('keydown', e => { if (e.key === 'Enter') activate(); });
+
+async function activate() {
+  const code = input.value.trim();
+  if (!code) { input.focus(); return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  try {
+    const r = await fetch('/api/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code })
+    });
+    const data = await r.json();
+    showResult(data);
+  } catch(e) {
+    showResult({ error: 'Connection error. Please try again.' });
+  }
+  btn.disabled = false;
+  btn.textContent = '🔗 Activate & Connect';
+}
+
+function fmtDate(d) { return d ? new Date(d).toLocaleString() : '-'; }
+function fmtData(mb) { if (!mb) return 'Unlimited'; if (mb < 1024) return mb + ' MB'; return (mb/1024).toFixed(1) + ' GB'; }
+
+function showResult(data) {
+  const el = document.getElementById('result');
+  const icon = document.getElementById('resultIcon');
+  const title = document.getElementById('resultTitle');
+  const detail = document.getElementById('resultDetail');
+  el.className = 'result show';
+
+  if (data.status === 'activated') {
+    el.classList.add('success');
+    icon.textContent = '✅';
+    title.textContent = 'Connected!';
+    title.className = 'result-title success-text';
+    detail.innerHTML = `
+      <div class="detail-row"><span class="detail-label">Package</span><span class="detail-value">${data.package}</span></div>
+      <div class="detail-row"><span class="detail-label">Duration</span><span class="detail-value">${data.duration_hours}h</span></div>
+      <div class="detail-row"><span class="detail-label">Data</span><span class="detail-value">${fmtData(data.data_limit_mb)}</span></div>
+      <div class="detail-row"><span class="detail-label">Expires</span><span class="detail-value">${fmtDate(data.expires_at)}</span></div>`;
+  } else if (data.status === 'used') {
+    el.classList.add('error');
+    icon.textContent = '⚠️';
+    title.textContent = 'Already Used';
+    title.className = 'result-title error-text';
+    detail.innerHTML = `<p>${data.message}</p><p style="margin-top:8px">Used: ${fmtDate(data.used_at)}</p>`;
+  } else {
+    el.classList.add('error');
+    icon.textContent = '❌';
+    title.textContent = 'Invalid Code';
+    title.className = 'result-title error-text';
+    detail.innerHTML = `<p>${data.error || 'Please check your voucher code and try again.'}</p>`;
+  }
+}
+</script>
+</body>
+</html>
