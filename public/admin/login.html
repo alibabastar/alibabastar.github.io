@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Login – HotSpot Manager</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg); }
+  .login-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 40px 36px; width: 100%; max-width: 380px; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  .login-logo { text-align: center; font-size: 2.5rem; margin-bottom: 8px; }
+  .login-title { text-align: center; font-size: 1.3rem; font-weight: 700; margin-bottom: 4px; }
+  .login-sub { text-align: center; color: var(--text-muted); font-size: .875rem; margin-bottom: 28px; }
+  .error-msg { display: none; }
+</style>
+</head>
+<body>
+<div class="login-box">
+  <div class="login-logo">📡</div>
+  <div class="login-title">HotSpot Manager</div>
+  <div class="login-sub">Admin Panel – Sign In</div>
+  <div class="alert alert-danger error-msg" id="errorMsg"></div>
+  <form id="loginForm">
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input type="text" id="username" class="form-control" value="admin" required autofocus>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input type="password" id="password" class="form-control" placeholder="Enter password" required>
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px;" id="loginBtn">Sign In</button>
+  </form>
+  <p style="text-align:center;margin-top:16px;font-size:.8rem;color:var(--text-muted);">Default: admin / admin123</p>
+</div>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  const err = document.getElementById('errorMsg');
+  err.style.display = 'none';
+  try {
+    const r = await fetch('/admin/login', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ username: document.getElementById('username').value, password: document.getElementById('password').value })
+    });
+    const d = await r.json();
+    if (d.success) { window.location = '/admin/dashboard'; }
+    else { err.textContent = d.error || 'Login failed'; err.style.display = 'block'; }
+  } catch { err.textContent = 'Network error'; err.style.display = 'block'; }
+  btn.disabled = false; btn.textContent = 'Sign In';
+});
+</script>
+</body>
+</html>

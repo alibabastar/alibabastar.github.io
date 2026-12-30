@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Report – HotSpot Manager</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><span>📡</span><span>HotSpot Mgr</span></div>
+    <nav>
+      <a href="/admin/dashboard"><span class="icon">🏠</span><span>Dashboard</span></a>
+      <a href="/admin/vouchers.html"><span class="icon">🎫</span><span>Vouchers</span></a>
+      <a href="/admin/plans.html"><span class="icon">📋</span><span>Plans</span></a>
+      <a href="/admin/sales.html" class="active"><span class="icon">💰</span><span>Sales Report</span></a>
+      <a href="/admin/settings.html"><span class="icon">⚙️</span><span>Settings</span></a>
+      <a href="/" target="_blank"><span class="icon">🌐</span><span>Portal Preview</span></a>
+    </nav>
+    <div class="sidebar-footer"><button onclick="logout()"><span>🚪</span> <span>Logout</span></button></div>
+  </aside>
+  <div class="main-content">
+    <div class="topbar">
+      <h1>Sales Report</h1>
+      <button class="btn btn-outline" onclick="window.print()">🖨️ Print Report</button>
+    </div>
+    <div class="page-body">
+      <!-- Date filter -->
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">From</label>
+            <input type="date" id="dateFrom" class="form-control" onchange="loadReport()">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">To</label>
+            <input type="date" id="dateTo" class="form-control" onchange="loadReport()">
+          </div>
+          <button class="btn btn-outline" onclick="setToday()">Today</button>
+          <button class="btn btn-outline" onclick="setThisMonth()">This Month</button>
+          <button class="btn btn-outline" onclick="setAll()">All Time</button>
+        </div>
+      </div>
+
+      <!-- Summary stats -->
+      <div class="stats-grid" id="salesStats" style="margin-bottom:20px;"></div>
+
+      <!-- By plan breakdown -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header"><span class="card-title">Revenue by Plan</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Plan</th><th>Vouchers Sold</th><th>Revenue</th><th>Avg Price</th></tr></thead>
+            <tbody id="planBreakdown"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Used vouchers list -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Used Vouchers</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Plan</th><th>Price</th><th>Used At</th><th>Expires</th></tr></thead>
+            <tbody id="salesBody"><tr><td colspan="5" style="text-align:center;padding:32px;color:var(--text-muted)">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currency = 'USD';
+
+function fmt(n) { return n.toLocaleString('en-US',{style:'currency',currency,minimumFractionDigits:2}); }
+function today() { return new Date().toISOString().split('T')[0]; }
+function firstOfMonth() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`; }
+
+function setToday() { document.getElementById('dateFrom').value = today(); document.getElementById('dateTo').value = today(); loadReport(); }
+function setThisMonth() { document.getElementById('dateFrom').value = firstOfMonth(); document.getElementById('dateTo').value = today(); loadReport(); }
+function setAll() { document.getElementById('dateFrom').value = ''; document.getElementById('dateTo').value = ''; loadReport(); }
+
+async function loadReport() {
+  const settings = await fetch('/admin/api/settings').then(r=>r.json());
+  currency = settings.currency || 'USD';
+
+  const vouchers = await fetch('/api/vouchers?status=active&status=expired').then(r=>r.json());
+  const all = await fetch('/api/vouchers').then(r=>r.json());
+  const used = all.filter(v => v.usedAt);
+
+  const from = document.getElementById('dateFrom').value;
+  const to = document.getElementById('dateTo').value;
+  const filtered = used.filter(v => {
+    if (!v.usedAt) return false;
+    const d = v.usedAt.split('T')[0];
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  });
+
+  const totalRev = filtered.reduce((s,v)=>s+v.price,0);
+  const totalCount = filtered.length;
+
+  // Stats
+  document.getElementById('salesStats').innerHTML = `
+    <div class="stat-card"><div class="stat-value">${totalCount}</div><div class="stat-label">Vouchers Sold</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:#7c3aed">${fmt(totalRev)}</div><div class="stat-label">Total Revenue</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:#0369a1">${totalCount?fmt(totalRev/totalCount):'$0.00'}</div><div class="stat-label">Avg Sale</div></div>
+  `;
+
+  // Plan breakdown
+  const planMap = {};
+  filtered.forEach(v => {
+    if (!planMap[v.planName]) planMap[v.planName] = {count:0,revenue:0};
+    planMap[v.planName].count++;
+    planMap[v.planName].revenue += v.price;
+  });
+  const planRows = Object.entries(planMap).sort((a,b)=>b[1].revenue-a[1].revenue);
+  document.getElementById('planBreakdown').innerHTML = planRows.length
+    ? planRows.map(([name,d])=>`<tr><td>${name}</td><td>${d.count}</td><td>${fmt(d.revenue)}</td><td>${fmt(d.revenue/d.count)}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">No data</td></tr>';
+
+  // Table
+  document.getElementById('salesBody').innerHTML = filtered.length
+    ? filtered.map(v => {
+        const exp = new Date(new Date(v.usedAt).getTime()+v.durationMinutes*60000);
+        return `<tr>
+          <td><span class="voucher-code" style="font-size:.9rem">${v.code}</span></td>
+          <td>${v.planName}</td><td>${fmt(v.price)}</td>
+          <td style="font-size:.82rem">${new Date(v.usedAt).toLocaleString()}</td>
+          <td style="font-size:.82rem">${exp.toLocaleString()}</td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No sales in this period</td></tr>';
+}
+
+async function logout() { await fetch('/admin/logout', {method:'POST'}); window.location = '/admin/login'; }
+
+setThisMonth();
+</script>
+</body>
+</html>
