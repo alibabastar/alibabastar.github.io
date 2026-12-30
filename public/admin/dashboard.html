@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard – HotSpot Manager</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="admin-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo"><span>📡</span><span>HotSpot Mgr</span></div>
+    <nav>
+      <a href="/admin/dashboard" class="active"><span class="icon">🏠</span><span>Dashboard</span></a>
+      <a href="/admin/vouchers.html"><span class="icon">🎫</span><span>Vouchers</span></a>
+      <a href="/admin/plans.html"><span class="icon">📋</span><span>Plans</span></a>
+      <a href="/admin/sales.html"><span class="icon">💰</span><span>Sales Report</span></a>
+      <a href="/admin/settings.html"><span class="icon">⚙️</span><span>Settings</span></a>
+      <a href="/" target="_blank"><span class="icon">🌐</span><span>Portal Preview</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <button onclick="logout()"><span>🚪</span> <span>Logout</span></button>
+    </div>
+  </aside>
+  <!-- Main -->
+  <div class="main-content">
+    <div class="topbar">
+      <h1>Dashboard</h1>
+      <span id="businessName" style="color:var(--text-muted);font-size:.9rem;"></span>
+    </div>
+    <div class="page-body">
+      <!-- Stats -->
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div class="stat-value" id="s-total">–</div><div class="stat-label">Total Vouchers</div></div>
+        <div class="stat-card"><div class="stat-value" id="s-unused" style="color:#d97706">–</div><div class="stat-label">Unused</div></div>
+        <div class="stat-card"><div class="stat-value" id="s-active" style="color:#16a34a">–</div><div class="stat-label">Active Now</div></div>
+        <div class="stat-card"><div class="stat-value" id="s-expired" style="color:#dc2626">–</div><div class="stat-label">Expired</div></div>
+        <div class="stat-card"><div class="stat-value" id="s-revenue" style="color:#7c3aed">–</div><div class="stat-label">Total Revenue</div></div>
+        <div class="stat-card"><div class="stat-value" id="s-today" style="color:#0369a1">–</div><div class="stat-label">Today Revenue</div></div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Quick Actions</span></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="/admin/vouchers.html" class="btn btn-primary">🎫 Generate Vouchers</a>
+          <a href="/admin/plans.html" class="btn btn-outline">📋 Manage Plans</a>
+          <a href="/admin/sales.html" class="btn btn-outline">📊 View Sales Report</a>
+          <a href="/" target="_blank" class="btn btn-outline">🌐 Open Portal</a>
+        </div>
+      </div>
+
+      <!-- Recent Voucher Activity -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Recent Voucher Activity</span>
+          <a href="/admin/vouchers.html" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        <div class="table-wrap">
+          <table id="recentTable">
+            <thead><tr><th>Code</th><th>Plan</th><th>Price</th><th>Status</th><th>Used At</th></tr></thead>
+            <tbody id="recentBody"><tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function loadStats() {
+  const [stats, settings, vouchers] = await Promise.all([
+    fetch('/admin/api/stats').then(r=>r.json()),
+    fetch('/admin/api/settings').then(r=>r.json()),
+    fetch('/api/vouchers?limit=10').then(r=>r.json())
+  ]);
+  document.getElementById('businessName').textContent = settings.businessName || '';
+  document.title = `Dashboard – ${settings.businessName}`;
+  const cur = settings.currency || 'USD';
+  const fmt = n => n.toLocaleString('en-US', {style:'currency',currency:cur,minimumFractionDigits:2});
+  document.getElementById('s-total').textContent = stats.totalVouchers;
+  document.getElementById('s-unused').textContent = stats.unusedVouchers;
+  document.getElementById('s-active').textContent = stats.activeVouchers;
+  document.getElementById('s-expired').textContent = stats.expiredVouchers;
+  document.getElementById('s-revenue').textContent = fmt(stats.totalRevenue);
+  document.getElementById('s-today').textContent = fmt(stats.todayRevenue);
+
+  // Recent vouchers
+  const tbody = document.getElementById('recentBody');
+  const recent = Array.isArray(vouchers) ? vouchers.slice(0,10) : [];
+  if (!recent.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No vouchers yet</td></tr>'; return; }
+  tbody.innerHTML = recent.map(v => {
+    const badge = v.status==='active' ? 'badge-success' : v.status==='expired' ? 'badge-danger' : 'badge-warning';
+    const label = v.status==='active' ? 'Active' : v.status==='expired' ? 'Expired' : 'Unused';
+    const usedAt = v.usedAt ? new Date(v.usedAt).toLocaleString() : '—';
+    return `<tr>
+      <td><span class="voucher-code">${v.code}</span></td>
+      <td>${v.planName}</td>
+      <td>${v.price.toFixed(2)}</td>
+      <td><span class="badge ${badge}">${label}</span></td>
+      <td style="color:var(--text-muted);font-size:.82rem">${usedAt}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function logout() {
+  await fetch('/admin/logout', {method:'POST'});
+  window.location = '/admin/login';
+}
+
+loadStats();
+setInterval(loadStats, 30000);
+</script>
+</body>
+</html>
